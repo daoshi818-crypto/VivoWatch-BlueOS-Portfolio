@@ -1,0 +1,288 @@
+<template>
+  <stack class="wrap">
+    <canvas id="homeBg" class="full-cv"></canvas>
+    <text class="iw-time" onclick="onToggleAppStyle">{{timeText}}</text>
+    <image class="iw-sprite" style="top: {{petTop}}px;" src="{{activeSprite}}" onclick="onOpenMeasure"></image>
+    <image class="iw-fx" show="{{fxVisible}}" style="top: {{appStyle === 'grow_ring' ? 142 : 120}}px;" src="{{fxSrc}}"></image>
+    <text class="iw-status" style="color: {{statusColor}};" onclick="onOpenMeasure">{{statusText}}</text>
+    <text class="iw-hrv" onclick="onOpenMeasure">{{sampleText}}</text>
+    <text class="iw-tip" show="{{tipText !== '' && appStyle === 'inwave_app'}}" onclick="onOpenMeasure">{{tipText}}</text>
+    <text class="home-settings" onclick="onOpenSettings">设置</text>
+    <text class="home-themes" onclick="onOpenThemes">主题</text>
+    <text class="hint" show="{{toast !== ''}}">{{toast}}</text>
+  </stack>
+</template>
+
+<script>
+import health from '@blueos.health.healthManager'
+import storage from '@blueos.storage.storage'
+import event from '@blueos.app.event.eventManager'
+import router from '@blueos.app.appmanager.router'
+import {
+  STRESS_TIERS,
+  PASTEL_STOPS,
+  pad2,
+  defaultState,
+  classifyStressScore,
+  describeStressEmotion,
+  getThemePack,
+  extractHealthSample,
+  healthType,
+  loadWatchState,
+  saveAndBroadcastState,
+} from '../../common/store.js'
+
+function clamp01(v) { return !v || v < 0 ? 0 : (v > 1 ? 1 : v) }
+function sampleRgb(stops, t) {
+  const pos = clamp01(t) * (stops.length - 1)
+  const idx = Math.min(stops.length - 2, Math.floor(pos))
+  const f = pos - idx
+  const c0 = stops[idx], c1 = stops[idx + 1]
+  return 'rgb(' +
+    Math.round(c0[0] + (c1[0] - c0[0]) * f) + ',' +
+    Math.round(c0[1] + (c1[1] - c0[1]) * f) + ',' +
+    Math.round(c0[2] + (c1[2] - c0[2]) * f) + ')'
+}
+
+function drawSparkle4(ctx, cx, cy, r, color) {
+  ctx.save(); ctx.fillStyle = color; ctx.beginPath()
+  ctx.moveTo(cx, cy - r)
+  ctx.quadraticCurveTo(cx + r * 0.16, cy - r * 0.16, cx + r, cy)
+  ctx.quadraticCurveTo(cx + r * 0.16, cy + r * 0.16, cx, cy + r)
+  ctx.quadraticCurveTo(cx - r * 0.16, cy + r * 0.16, cx - r, cy)
+  ctx.quadraticCurveTo(cx - r * 0.16, cy - r * 0.16, cx, cy - r)
+  ctx.closePath(); ctx.fill(); ctx.restore()
+}
+
+export default {
+  data() {
+    const st = defaultState()
+    return {
+      st,
+      appStyle: st.appStyle,
+      timeText: '',
+      tierId: 'normal',
+      petTop: 126,
+      fxVisible: false,
+      fxSrc: '/assets/fx/normal_0.png',
+      activeSprite: getThemePack(st.activeTheme).sprites.normal,
+      statusText: '萌宠压力',
+      statusColor: '#FFFFFF',
+      sampleText: '暂无样本',
+      tipText: '',
+      toast: '',
+    }
+  },
+  onInit() {
+    this._ready = false
+    this._loadRevision = 0
+    this._toastTimer = null
+    this._animTimer = null
+    this._animGen = 0
+    this.updateClock()
+    this.syncView()
+  },
+  onReady() {
+    this._ready = true
+    this.drawCanvas()
+    this.reloadAndPollStress()
+    this.playPetBurst()
+  },
+  onShow() {
+    this.updateClock()
+    if (this._ready) {
+      this.reloadAndPollStress()
+      this.playPetBurst()
+    }
+  },
+  onHide() {
+    this._loadRevision++
+    this.stopPetBurst()
+  },
+  onDestroy() {
+    this.onHide()
+    this._ready = false
+    if (this._toastTimer) clearTimeout(this._toastTimer)
+  },
+  basePetTop() {
+    return this.appStyle === 'grow_ring' ? 146 : 126
+  },
+  stopPetBurst() {
+    this._animGen++
+    if (this._animTimer != null) clearTimeout(this._animTimer)
+    this._animTimer = null
+    this.petTop = this.basePetTop()
+    this.fxVisible = false
+  },
+  playPetBurst() {
+    this.stopPetBurst()
+    const gen = ++this._animGen
+    const offsets = [-6, 3, -3, 0, -5, 2, -2, 0]
+    const step = (i) => {
+      this._animTimer = null
+      if (gen !== this._animGen) return
+      const isLast = i + 1 >= offsets.length
+      this.petTop = this.basePetTop() + offsets[i]
+      this.fxSrc = '/assets/fx/' + this.tierId + '_' + (i % 4) + '.png'
+      this.fxVisible = !isLast
+      if (!isLast) this._animTimer = setTimeout(() => step(i + 1), 150)
+    }
+    this._animTimer = setTimeout(() => step(0), 120)
+  },
+  updateClock() {
+    const now = new Date()
+    this.timeText = pad2(now.getHours()) + ':' + pad2(now.getMinutes())
+  },
+  reloadAndPollStress() {
+    const revision = ++this._loadRevision
+    loadWatchState(storage, (loaded) => {
+      if (revision !== this._loadRevision) return
+      this.st = loaded
+      this.syncView()
+      this.drawCanvas()
+      this.fetchRealStress(revision)
+    })
+  },
+  fetchRealStress(revision) {
+    const type = healthType(health, 'stress')
+    try {
+      health.getRecentSamples({ dataTypes: [type], success: (raw) => {
+        if (revision !== this._loadRevision) return
+        const sample = extractHealthSample(raw, 'stress', type)
+        if (!sample || sample.value < 1 || sample.value > 99) return
+        const ts = sample.ts > 0 && sample.ts < 1e12 ? sample.ts * 1000 : sample.ts
+        if (this.st.sampleEpoch > ts || (this.st.sampleEpoch === ts && this.st.stressScore === sample.value)) return
+        this.st.stressScore = sample.value
+        this.st.sampleEpoch = ts
+        this.st.sampleSource = 'sensor'
+        this.st = saveAndBroadcastState(storage, event, this.st)
+        this.syncView()
+        this.drawCanvas()
+      } })
+    } catch (e) { console.warn('[PulsePet] home stress history unavailable') }
+  },
+  syncView() {
+    const emotion = describeStressEmotion(this.st.stressScore, this.st.sensitivity)
+    const tierId = this.st.stressScore != null ? emotion.tierId : classifyStressScore(this.st.stressScore, this.st.sensitivity)
+    const pack = getThemePack(this.st.activeTheme)
+    this.appStyle = this.st.appStyle
+    this.tierId = tierId
+    this.petTop = this.basePetTop()
+    this.statusText = this.st.stressScore == null ? '萌宠压力' : emotion.label
+    this.statusColor = this.st.stressScore == null ? '#FFFFFF' : emotion.color
+    this.tipText = this.st.stressScore == null ? '' : emotion.tip
+    this.sampleText = this.st.stressScore == null ? '暂无样本' : '压力 ' + this.st.stressScore + (this.st.measuredAt ? ' · ' + this.st.measuredAt : '')
+    this.activeSprite = pack.sprites[tierId] || pack.sprites.normal
+    this.fxSrc = '/assets/fx/' + tierId + '_0.png'
+  },
+  flash(msg) {
+    this.toast = msg
+    if (this._toastTimer) clearTimeout(this._toastTimer)
+    this._toastTimer = setTimeout(() => { this.toast = '' }, 1800)
+  },
+  drawCanvas() {
+    try {
+      const el = this.$element('homeBg')
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const w = 390, h = 450
+      if (el.width !== w) { el.width = w; el.height = h }
+      else ctx.clearRect(0, 0, w, h)
+
+      const tier = STRESS_TIERS[this.tierId] || STRESS_TIERS.normal
+
+      if (this.appStyle === 'inwave_app') {
+        const g = ctx.createLinearGradient(0, 0, 0, h)
+        g.addColorStop(0.0, tier.bgTop); g.addColorStop(0.55, tier.bgMid); g.addColorStop(1.0, tier.bgBot)
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+
+        const rad = ctx.createRadialGradient(195, 206, 12, 195, 206, 124)
+        rad.addColorStop(0, 'rgba(255,255,255,0.13)'); rad.addColorStop(1, 'rgba(255,255,255,0.0)')
+        ctx.fillStyle = rad; ctx.fillRect(0, 0, w, h)
+      } else {
+        const g = ctx.createLinearGradient(0, 0, 0, h)
+        g.addColorStop(0.0, tier.growBgTop); g.addColorStop(0.45, tier.growBgMid)
+        g.addColorStop(0.84, '#000000'); g.addColorStop(1.0, '#000000')
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+
+        const cx = 195, cy = 224, rArc = 130
+        const startA = (135 * Math.PI) / 180
+        const spanA = (270 * Math.PI) / 180
+
+        ctx.beginPath(); ctx.arc(cx, cy, 94, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fill()
+
+        ctx.lineCap = 'round'
+        for (let i = 0; i <= 48; i++) {
+          const a = startA + spanA * (i / 48)
+          const isMaj = i % 4 === 0
+          const rIn = isMaj ? 100 : 105
+          ctx.strokeStyle = isMaj ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.14)'
+          ctx.lineWidth = isMaj ? 2.0 : 1.2
+          ctx.beginPath()
+          ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn)
+          ctx.lineTo(cx + Math.cos(a) * 112, cy + Math.sin(a) * 112)
+          ctx.stroke()
+        }
+
+        const segs = 64
+        ctx.lineWidth = 15
+        for (let i = 0; i < segs; i++) {
+          ctx.strokeStyle = sampleRgb(PASTEL_STOPS, i / (segs - 1))
+          ctx.beginPath()
+          ctx.arc(cx, cy, rArc, startA + spanA * (i / segs), startA + spanA * ((i + 1.15) / segs))
+          ctx.stroke()
+        }
+
+        if (this.st.stressScore == null) return
+        const norm = clamp01((99 - this.st.stressScore) / 98)
+        const dotA = startA + spanA * norm
+        const dx = cx + Math.cos(dotA) * rArc, dy = cy + Math.sin(dotA) * rArc
+        ctx.beginPath(); ctx.arc(dx, dy, 11.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.58)'; ctx.fill()
+        ctx.beginPath(); ctx.arc(dx, dy, 8.0, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+        ctx.beginPath(); ctx.arc(dx, dy, 3.2, 0, Math.PI * 2); ctx.fillStyle = this.statusColor; ctx.fill()
+
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.font = 'bold 24px "PingFang SC", "Microsoft YaHei", sans-serif'
+        const lbl = this.statusText
+        const tw = ctx.measureText(lbl).width
+        const tg = ctx.createLinearGradient(cx - tw / 2, 404, cx + tw / 2, 404)
+        tg.addColorStop(0.0, '#FA89BD'); tg.addColorStop(0.5, '#C0BBF3'); tg.addColorStop(1.0, '#74E1E2')
+        ctx.fillStyle = this.tierId === 'excellent' ? tg : this.statusColor
+        ctx.fillText(lbl, cx, 404)
+        drawSparkle4(ctx, cx - tw / 2 - 17, 404, 8.5, '#FA89BD')
+        drawSparkle4(ctx, cx + tw / 2 + 17, 404, 8.5, '#74E1E2')
+      }
+    } catch (e) { console.warn('[PulsePet] home background draw failed') }
+  },
+  onToggleAppStyle() {
+    this._loadRevision++
+    this.st.appStyle = this.st.appStyle === 'inwave_app' ? 'grow_ring' : 'inwave_app'
+    this.st = saveAndBroadcastState(storage, event, this.st)
+    this.syncView()
+    this.drawCanvas()
+    this.playPetBurst()
+    this.flash(this.st.appStyle === 'grow_ring' ? 'Grow 压力环视图' : 'InWave 沉浸视图')
+  },
+  onOpenThemes() { try { router.push({ uri: 'pages/themes' }) } catch (e) {} },
+  onOpenMeasure() { try { router.push({ uri: 'pages/measure' }) } catch (e) {} },
+  onOpenSettings() { try { router.push({ uri: 'pages/settings' }) } catch (e) {} },
+}
+</script>
+
+<style>
+  .wrap { width: 390px; height: 450px; background-color: #000000; }
+  .full-cv { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+
+  .iw-time { position: absolute; right: 32px; top: 42px; width: 160px; height: 34px; font-size: 26px; font-weight: bold; color: #FFFFFF; text-align: right; }
+  .iw-sprite { position: absolute; left: 115px; width: 160px; height: 160px; }
+  .iw-fx { position: absolute; left: 111px; width: 168px; height: 168px; }
+  .iw-status { position: absolute; left: 32px; top: 314px; width: 256px; height: 42px; font-size: 31px; font-weight: bold; text-align: left; }
+  .iw-hrv { position: absolute; left: 34px; top: 360px; width: 250px; height: 26px; font-size: 17px; color: #E5E7EB; text-align: left; }
+  .iw-tip { position: absolute; left: 34px; top: 390px; width: 250px; height: 22px; font-size: 13px; color: #9CA3AF; text-align: left; }
+
+  .hint { position: absolute; left: 45px; top: 14px; width: 300px; height: 22px; font-size: 12px; font-weight: bold; color: #E5E7EB; text-align: center; }
+  .home-settings { position: absolute; left: 28px; top: 41px; width: 60px; height: 36px; background-color: #282832; border-radius: 14px; color: #FFFFFF; font-size: 15px; text-align: center; }
+  .home-themes { position: absolute; right: 26px; bottom: 44px; width: 60px; height: 36px; background-color: #282832; border-radius: 14px; color: #FFFFFF; font-size: 15px; text-align: center; }
+</style>

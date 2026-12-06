@@ -1,0 +1,59 @@
+{
+  "package": "com.pulsepet.watchapp",
+  "name": "萌宠压力",
+  "icon": "/assets/images/logo.png",
+  "versionName": "1.0.0.5",
+  "versionCode": 10005,
+  "appCategory": [
+    "health"
+  ],
+  "deviceTypeList": [
+    "watch-square"
+  ],
+  "config": {
+    "designWidth": 390
+  },
+  "permissions": [
+    {
+      "name": "watch.permission.READ_HEALTH_DATA"
+    }
+  ],
+  "features": [
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.event"
+    },
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "system.vibrator"
+    },
+    {
+      "name": "service.health"
+    }
+  ],
+  "router": {
+    "entry": "pages/home",
+    "pages": {
+      "pages/home": {
+        "component": "index"
+      },
+      "pages/themes": {
+        "component": "index"
+      },
+      "pages/measure": {
+        "component": "index"
+      },
+      "pages/settings": {
+        "component": "index"
+      }
+    }
+  },
+  "display": {
+    "backgroundColor": "#000000"
+  },
+  "minPlatformVersion": 1070
+}

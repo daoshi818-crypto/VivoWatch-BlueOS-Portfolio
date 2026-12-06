@@ -1,0 +1,124 @@
+<template>
+  <div class="page">
+    <div class="header">
+      <div class="back-btn" onclick="onBack">
+        <text class="back-t">‹</text>
+      </div>
+      <text class="title">萌宠主题切换</text>
+      <div class="spacer"></div>
+    </div>
+
+    <!-- Watchface Style Switcher (Syncs to Watchface RPK too!) -->
+    <div class="mode-row">
+      <div class="mode-pill" style="border-color: {{faceMode === 'inwave_face' ? '#5AC8FA' : '#26262E'}};" onclick="pickFaceMode('inwave_face')">
+        <text class="mode-txt">InWave 表盘</text>
+      </div>
+      <div class="mode-pill" style="border-color: {{faceMode === 'inwave_app' ? '#FFD60A' : '#26262E'}};" onclick="pickFaceMode('inwave_app')">
+        <text class="mode-txt">沉浸模式</text>
+      </div>
+      <div class="mode-pill" style="border-color: {{faceMode === 'grow_ring' ? '#F472B6' : '#26262E'}};" onclick="pickFaceMode('grow_ring')">
+        <text class="mode-txt">Grow 环</text>
+      </div>
+    </div>
+
+    <!-- 6 Theme Visual Grid (Scrollable on Watch) -->
+    <list class="list">
+      <list-item type="row" class="pair-row" for="{{rows}}">
+        <div class="theme-card" style="border-color: {{activeTheme === $item.left.id ? $item.left.accent : '#23232B'}};" onclick="pickTheme($item.left.id)">
+          <image class="thumb" src="{{$item.left.sprite}}"></image>
+          <text class="t-name">{{$item.left.name}}</text>
+        </div>
+        <div class="theme-card" style="border-color: {{activeTheme === $item.right.id ? $item.right.accent : '#23232B'}};" onclick="pickTheme($item.right.id)">
+          <image class="thumb" src="{{$item.right.sprite}}"></image>
+          <text class="t-name">{{$item.right.name}}</text>
+        </div>
+      </list-item>
+    </list>
+  </div>
+</template>
+
+<script>
+import storage from '@blueos.storage.storage'
+import event from '@blueos.app.event.eventManager'
+import router from '@blueos.app.appmanager.router'
+import {
+  THEME_PACKS,
+  defaultState,
+  loadWatchState,
+  saveAndBroadcastState,
+} from '../../common/store.js'
+
+function makeRows() {
+  const mk = (id) => ({
+    id,
+    name: THEME_PACKS[id].name,
+    accent: THEME_PACKS[id].accent,
+    sprite: THEME_PACKS[id].sprites.excellent,
+  })
+  return [
+    { left: mk('cocoa'), right: mk('hangyodon') },
+    { left: mk('puppy'), right: mk('dave') },
+    { left: mk('grow_kikyo'), right: mk('inwave_minions') },
+  ]
+}
+
+export default {
+  data() {
+    const st = defaultState()
+    return {
+      st,
+      activeTheme: st.activeTheme,
+      faceMode: st.faceMode,
+      rows: makeRows(),
+    }
+  },
+  onInit() {
+    loadWatchState(storage, (loaded) => {
+      this.st = loaded
+      this.activeTheme = loaded.activeTheme
+      this.faceMode = loaded.faceMode
+    })
+  },
+  pickTheme(id) {
+    this.st.activeTheme = id
+    if (id === 'grow_kikyo') {
+      this.st.appStyle = 'grow_ring'
+      this.st.faceMode = 'grow_ring'
+    }
+    this.st.configEpoch = Date.now()
+    this.st = saveAndBroadcastState(storage, event, this.st)
+    this.activeTheme = this.st.activeTheme
+    this.faceMode = this.st.faceMode
+    try { router.back() } catch (e) {}
+  },
+  pickFaceMode(mode) {
+    this.st.faceMode = mode
+    this.st.appStyle = mode === 'grow_ring' ? 'grow_ring' : 'inwave_app'
+    this.st.configEpoch = Date.now()
+    this.st = saveAndBroadcastState(storage, event, this.st)
+    this.faceMode = this.st.faceMode
+  },
+  onBack() {
+    try { router.back() } catch (e) {}
+  },
+}
+</script>
+
+<style>
+  .page { width: 390px; height: 450px; background-color: #09090D; flex-direction: column; align-items: center; }
+  .header { width: 350px; height: 52px; margin-top: 22px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .back-btn { width: 40px; height: 40px; border-radius: 20px; background-color: #1D1D24; justify-content: center; align-items: center; }
+  .back-t { font-size: 26px; font-weight: bold; color: #FFFFFF; }
+  .title { font-size: 19px; font-weight: bold; color: #FFFFFF; }
+  .spacer { width: 40px; height: 40px; }
+
+  .mode-row { width: 346px; height: 40px; margin-top: 6px; flex-direction: row; justify-content: space-between; }
+  .mode-pill { width: 108px; height: 36px; border-radius: 12px; background-color: #18181F; border-width: 2px; justify-content: center; align-items: center; }
+  .mode-txt { font-size: 12px; font-weight: bold; color: #F3F4F6; }
+
+  .list { width: 348px; height: 318px; margin-top: 8px; }
+  .pair-row { width: 348px; height: 132px; flex-direction: row; justify-content: space-between; margin-bottom: 10px; }
+  .theme-card { width: 168px; height: 124px; border-radius: 20px; background-color: #16161D; border-width: 2px; flex-direction: column; align-items: center; justify-content: center; }
+  .thumb { width: 74px; height: 74px; }
+  .t-name { margin-top: 6px; font-size: 14px; font-weight: bold; color: #FFFFFF; }
+</style>

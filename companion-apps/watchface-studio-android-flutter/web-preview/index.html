@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>vivo自定义表盘 — Apple Modular Studio 1:1 交互预览</title>
+<style>
+  @font-face { font-family: 'SFProRound'; src: url('../../tools/fonts/SF-Pro-Rounded-Medium.otf') format('opentype'); font-weight: 500; }
+  @font-face { font-family: 'AntonioLight'; src: url('../../tools/fonts/antonio_300.ttf') format('truetype'); font-weight: 300; }
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0; padding: 24px; background: #070709; color: #f5f5f7;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Microsoft YaHei", sans-serif;
+    display: flex; justify-content: center; align-items: flex-start; gap: 36px; min-height: 100vh;
+  }
+  .phone {
+    width: 404px; height: 848px; border-radius: 48px; background: #000000;
+    border: 4px solid #2c2c34; box-shadow: 0 28px 80px rgba(0,0,0,0.85);
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+    flex-shrink: 0;
+  }
+  .notch {
+    height: 28px; display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 24px 0; font-size: 12px; font-weight: 700; color: #e5e5ea;
+  }
+  .appbar {
+    padding: 10px 18px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #18181d;
+  }
+  .appbar-title { font-size: 17px; font-weight: 700; }
+  .appbar-sub { font-size: 11px; color: #30D158; margin-top: 2px; }
+  .apply-btn {
+    border: none; border-radius: 20px; padding: 8px 14px; font-size: 12px; font-weight: 700;
+    background: #FF6B1A; color: #000; cursor: pointer;
+  }
+  .stage {
+    padding: 10px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    background: radial-gradient(circle at 50% 45%, rgba(255,107,26,0.12), transparent 70%);
+  }
+  .watch-shell {
+    width: 214px; height: 246px; border-radius: 48px; background: #08080a;
+    border: 3px solid #2e2e36; box-shadow: 0 12px 32px rgba(0,0,0,0.9);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .watch-cv { width: 206px; height: 238px; cursor: pointer; }
+  .stage-pill {
+    background: #16161b; border: 1px solid #282832; border-radius: 14px;
+    padding: 4px 12px; font-size: 10.5px; color: #c7c7cc; font-weight: 600;
+  }
+  .body { flex: 1; overflow-y: auto; padding: 12px 16px; }
+  .body::-webkit-scrollbar { width: 4px; }
+  .body::-webkit-scrollbar-thumb { background: #2c2c34; border-radius: 2px; }
+  .sec-h { font-size: 14px; font-weight: 700; margin: 4px 0 4px; }
+  .sec-s { font-size: 11px; color: #8e8e93; margin-bottom: 10px; line-height: 1.35; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .mode-card {
+    background: #16161a; border: 1px solid #282830; border-radius: 16px; padding: 11px;
+    cursor: pointer; transition: 0.15s;
+  }
+  .mode-card.active {
+    background: rgba(255,107,26,0.10); border-color: #FF6B1A; box-shadow: 0 0 0 1px #FF6B1A;
+  }
+  .mode-icon {
+    width: 32px; height: 38px; border-radius: 8px; background: #000; border: 1px solid #3a3a44;
+    padding: 4px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .mode-card.active .mode-icon { border-color: #FF6B1A; }
+  .mode-bar-t { height: 14px; border-radius: 2px; background: #8e8e93; }
+  .mode-bar-t.sm { height: 7px; }
+  .mode-card.active .mode-bar-t { background: #fff; }
+  .mode-bar-m { height: 7px; border-radius: 2px; background: #FF6B1A; opacity: 0.85; }
+  .mode-dots { display: flex; justify-content: space-between; }
+  .mode-dots span { width: 5px; height: 5px; border-radius: 50%; background: #63636b; }
+  .mode-card.active .mode-dots span { background: #FF6B1A; }
+  .info-banner {
+    background: #16161c; border: 1px solid #282834; border-radius: 12px; padding: 10px 12px;
+    font-size: 11px; color: #c7c7cc; line-height: 1.4; margin-bottom: 12px;
+  }
+  .preset-card {
+    background: #16161a; border: 1px solid #282830; border-radius: 16px; padding: 10px;
+    cursor: pointer; transition: 0.15s;
+  }
+  .preset-card.active { border-color: #FF6B1A; box-shadow: 0 0 0 1px #FF6B1A; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-bottom: 6px; }
+  .pname { font-size: 12px; font-weight: 700; }
+  .psub { font-size: 10px; color: #8e8e93; margin-top: 3px; line-height: 1.3; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip {
+    background: #1a1a20; border: 1px solid #2a2a32; color: #e5e5ea; border-radius: 12px;
+    padding: 6px 10px; font-size: 11px; cursor: pointer;
+  }
+  .chip.active { background: rgba(255,107,26,0.22); border-color: #FF6B1A; color: #FF6B1A; font-weight: 700; }
+  .row-card {
+    background: #16161a; border: 1px solid #26262c; border-radius: 14px; padding: 10px 12px;
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 10px;
+  }
+  .row-card.disabled { opacity: 0.45; }
+  .btn-sm {
+    background: #FF9F0A; color: #000; border: none; border-radius: 10px; padding: 6px 12px;
+    font-size: 11.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+  }
+  .btn-sm.locked { background: #26262e; color: #8e8e93; cursor: not-allowed; }
+  .nav {
+    height: 60px; background: #111114; border-top: 1px solid #222228;
+    display: grid;
+  }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 10px; color: #8e8e93; cursor: pointer; gap: 3px;
+  }
+  .nav-item.active { color: #FF6B1A; font-weight: 700; }
+  .side-info {
+    width: 360px; background: #121216; border: 1px solid #26262e; border-radius: 24px; padding: 20px;
+  }
+  .kv { font-size: 12px; margin: 6px 0; color: #c7c7cc; display: flex; justify-content: space-between; }
+  .kv code { color: #FF9F0A; font-family: ui-monospace, monospace; }
+  .toast {
+    position: absolute; bottom: 72px; left: 20px; right: 20px; background: #1c1c22;
+    border: 1px solid #3a3a42; color: #fff; padding: 10px 14px; border-radius: 12px;
+    font-size: 12px; text-align: center; opacity: 0; transition: 0.2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Audit / Preview Showcase Layouts */
+  body.audit-mode { display: block; padding: 28px; background: #09090d; }
+  .audit-page-title { font-size: 22px; font-weight: 800; color: #fff; margin: 0 0 6px; text-align: center; }
+  .audit-page-sub { font-size: 13px; color: #8e8e93; margin: 0 0 24px; text-align: center; }
+  .audit-sec-title {
+    font-size: 17px; font-weight: 700; color: #fff; margin: 22px 0 12px; padding-left: 10px;
+    border-left: 4px solid #FF6B1A;
+  }
+  .audit-grid-4 { display: grid; grid-template-columns: repeat(4, 390px); gap: 22px; justify-content: center; }
+  .audit-item { text-align: center; }
+  .audit-cap { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: #f5f5f7; }
+  .audit-sub { font-size: 11.5px; margin-bottom: 8px; color: #8e8e93; }
+  .audit-cv { border-radius: 86px; background: #000; display: block; box-shadow: 0 10px 28px rgba(0,0,0,0.7); border: 1.5px solid #2a2a30; }
+  .ui-audit-row { display: flex; justify-content: center; gap: 28px; align-items: flex-start; }
+  .ui-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .ui-col-title { font-size: 15px; font-weight: 700; color: #fff; }
+  .ui-col-sub { font-size: 12px; color: #8e8e93; margin-top: -6px; }
+  .rings-grid { display: grid; grid-template-columns: repeat(5, 196px); gap: 16px; justify-content: center; }
+  .ring-card {
+    background: #141418; border: 1px solid #282832; border-radius: 22px; padding: 14px 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .ring-card canvas { width: 132px; height: 132px; }
+  .ring-card .rc-name { font-size: 13.5px; font-weight: 700; color: #fff; }
+  .ring-card .rc-id { font-size: 11px; color: #FF9F0A; font-family: ui-monospace, monospace; }
+  .rulers-grid { display: grid; grid-template-columns: repeat(7, 138px); gap: 12px; justify-content: center; margin-top: 10px; }
+  .ruler-card {
+    background: #141418; border: 1px solid #282832; border-radius: 16px; padding: 12px;
+    text-align: center;
+  }
+  .ruler-bar-bg { height: 6px; background: #26262e; border-radius: 3px; overflow: hidden; margin: 8px 0 6px; }
+  .ruler-bar-fill { height: 100%; background: #FF6B1A; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="phone" id="phoneRoot">
+  <div class="notch"><span>23:43</span><span>5G · 93%</span></div>
+  <div class="appbar">
+    <div>
+      <div class="appbar-title">vivo自定义表盘</div>
+      <div class="appbar-sub">WATCH GT 已联动 · com.daoshi.watchfacestudio</div>
+    </div>
+    <button class="apply-btn" id="applyBtn">应用到手表</button>
+  </div>
+
+  <div class="stage">
+    <div class="watch-shell">
+      <canvas class="watch-cv" id="watchCv" width="390" height="450" title="点击表盘中间组件轮播堆栈"></canvas>
+    </div>
+    <div class="stage-pill" id="stagePill"></div>
+  </div>
+
+  <div class="body" id="tabBody"></div>
+  <div class="nav" id="navBar"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<div class="side-info" id="sideInfo">
+  <h3 style="margin-top:0;">Apple Modular Studio 联调面板</h3>
+  <p style="font-size:12px; color:#8e8e93; line-height:1.5;">
+    前端已重构为严谨的双结构模式：<br>
+    <b>模式一（时钟 + 三环）</b>：隐藏「中间组件」入口与即时活动上岛。<br>
+    <b>模式二（时钟 + 组件 + 三环）</b>：开放 16 款中间组件堆栈与全部风格。
+  </p>
+  <div class="kv"><span>当前模式</span><code id="modeOut">clockCardRings</code></div>
+  <div class="kv"><span>手机端包名</span><code>com.daoshi.watchfacestudio</code></div>
+  <div class="kv"><span>APP-ID</span><code>106187436</code></div>
+  <div class="kv"><span>手表端包名</span><code>com.vivo.wf.watch712609200</code></div>
+  <hr style="border:0; border-top:1px solid #26262e; margin:14px 0;">
+  <div style="font-size:12px; font-weight:700; margin-bottom:6px;">JSON Payload 实时预览 (WatchRpcManager)</div>
+  <pre id="jsonOut" style="font-size:10px; background:#09090b; padding:10px; border-radius:12px; overflow:auto; max-height:280px; color:#8be9fd;"></pre>
+</div>
+
+<div id="auditRoot" style="display:none;"></div>
+
+<script>
+const PALETTES = {
+  white:     { name:'Ultra 国际橙', accent:'#FF6B1A', sec:'#C7C7CC', glassTint:'rgba(255,248,242,0.08)', multi:true },
+  sand:      { name:'香槟沙金',     accent:'#DFC092', sec:'#C4B197', glassTint:'rgba(236,214,176,0.09)', multi:false },
+  orange:    { name:'纯国际橙',     accent:'#FF6B1A', sec:'#C97B57', glassTint:'rgba(255,118,46,0.09)',  multi:false },
+  red:       { name:'夜视战术红',   accent:'#FF3B30', sec:'#B83028', glassTint:'rgba(255,59,48,0.08)',   multi:false },
+  starlight: { name:'星光钛银',     accent:'#E2DDD2', sec:'#ABA69C', glassTint:'rgba(235,230,220,0.09)', multi:false },
+  volt:      { name:'Nike 电光绿',  accent:'#CCFF00', sec:'#C4D19B', glassTint:'rgba(204,255,0,0.07)',   multi:true },
+};
+
+const RULER_METRICS = [
+  { id:'aqi',      title:'空气', label:'空气 AQI',    status:'良',   ratio:0.62 },
+  { id:'uv',       title:'紫外', label:'紫外 / 日照', status:'适中', ratio:0.44 },
+  { id:'heart',    title:'心率', label:'心率区间',    status:'61',   ratio:0.38 },
+  { id:'calories', title:'千卡', label:'活动千卡',    status:'286',  ratio:0.64 },
+  { id:'steps',    title:'步数', label:'步数进度',    status:'7.8k', ratio:0.86 },
+  { id:'stand',    title:'站立', label:'站立小时',    status:'8h',   ratio:0.67 },
+  { id:'battery',  title:'电量', label:'手表电量',    status:'93%',  ratio:0.93 },
+];
+
+const MODULAR_STYLES = [
+  ['modular_card', '经典标准'],
+  ['infograph', '图文大日期'],
+  ['solar', '暮色渐变'],
+];
+
+const PRESETS = [
+  // 模式一：时钟 + 三环
+  { id:'ultra_tall',      mode:'clockRings',     name:'Ultra 国际橙巨字', sub:'V2-A 76格橙尺 + 166px 瘦高时钟 + 三环', layout:'ultra_tall',   bezel:'v2a',     themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'auto', cards:[], rings:['weather','heart','battery'] },
+  { id:'ultra_tall_v2b',  mode:'clockRings',     name:'金属钛胶囊巨字',   sub:'V2-B 金属钛尺胶囊游标 + 166px 巨字 + 三环', layout:'ultra_tall',   bezel:'v2b',     themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'auto', cards:[], rings:['weather','activity','battery'] },
+  { id:'ultra_tall_sand', mode:'clockRings',     name:'香槟跑道巨字',     sub:'120格方形跑道微粒 + 香槟沙金巨字 + 三环', layout:'ultra_tall',   bezel:'seconds', themeId:'sand',  colorMode:'mono',  cardSurface:'glass', nightMode:'off',  cards:[], rings:['battery','calories','heart'] },
+  { id:'night_red',       mode:'clockRings',     name:'夜视战术红巨字',   sub:'暗光红光护眼巨字表盘 (V2-A + 三环)',   layout:'ultra_tall',   bezel:'v2a',     themeId:'red',   colorMode:'mono',  cardSurface:'glass', nightMode:'on',   cards:[], rings:['weather','heart','battery'] },
+
+  // 模式二：时钟 + 组件 + 三环
+  { id:'ultra_orange',    mode:'clockCardRings', name:'Ultra 国际橙',     sub:'V2-A 76格三阶橙尺 + 玻璃气泡 + 多彩环', layout:'modular_card', bezel:'v2a',     themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'auto', cards:['diet','weather_5h','sun_arc','hr_chart','quote'], rings:['weather','battery','heart'] },
+  { id:'ultra_titanium',  mode:'clockCardRings', name:'金属钛胶囊',       sub:'V2-B 金属钛尺 + 发光胶囊游标 + 玻璃中卡', layout:'modular_card', bezel:'v2b',     themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'auto', cards:['hr_chart','diet','activity_3'], rings:['weather','battery','heart'] },
+  { id:'sand_glass',      mode:'clockCardRings', name:'香槟气泡',         sub:'120格方形跑道微粒 + 透明烟熏气泡',       layout:'modular_card', bezel:'seconds', themeId:'sand',  colorMode:'mono',  cardSurface:'glass', nightMode:'off',  cards:['quote','diet','lunar','calendar'], rings:['battery','calories','heart'] },
+  { id:'nike_volt',       mode:'clockCardRings', name:'Nike 电光绿',      sub:'斜体时间 + 120格跑道秒轨 + 活力三环',   layout:'modular_card', bezel:'seconds', themeId:'volt',  colorMode:'multi', cardSurface:'glass', nightMode:'off',  cards:['activity_3','diet_net','hr_chart'], rings:['activity','battery','heart'] },
+  { id:'infograph',       mode:'clockCardRings', name:'图文大日期',       sub:'左上角非对称大日期 + 太阳弧与图形微件',   layout:'infograph',    bezel:'none',    themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'auto', cards:['sun_arc','weather_5h','diet'], rings:['activity','aqi','battery'] },
+  { id:'solar_dusk',      mode:'clockCardRings', name:'Solar 暮色',       sub:'暮色大气流光渐变 + 月相盈亏盘',         layout:'solar',        bezel:'none',    themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'off',  cards:['diet','sun_arc','lunar'], rings:['weather','moon','diet'] },
+  { id:'wayfinder',       mode:'clockCardRings', name:'Wayfinder 罗盘',   sub:'72格方形户外罗盘表圈 + 5小时天气',       layout:'modular_card', bezel:'compass', themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'auto', cards:['weather_5h','sun_arc','world_clock'], rings:['weather','aqi','battery'] },
+];
+
+const CARDS = [
+  { id:'diet',        title:'今日饮食进度', sub:'1240 / 1800 kcal · 碳蛋脂比例' },
+  { id:'diet_net',    title:'能量净缺口',   sub:'摄入 1240 · 消耗 420 · 净余量 +560' },
+  { id:'hr_chart',    title:'心率曲线',     sub:'18根圆角竖条 · 今日 52-118 BPM' },
+  { id:'activity_3',  title:'活力三环条',   sub:'活动158/400 · 锻炼18/30分 · 站立8/12时' },
+  { id:'water',       title:'快捷饮水',     sub:'1400 / 2000 ml · 右侧 +250 喝一杯' },
+  { id:'weather_5h',  title:'5 小时天气',   sub:'现在 ~ 18时 逐小时气温与晴雨' },
+  { id:'sun_arc',     title:'太阳日出日落', sub:'抛物太阳弧线 + 发光太阳球 · 日落 17:34' },
+  { id:'calendar',    title:'日程提醒',     sub:'14:30-15:30 项目视觉终审会' },
+  { id:'todo',        title:'待办打卡',     sub:'申请 vivo 权限 / 验证构建' },
+  { id:'countdown',   title:'目标倒计时',   sub:'距离春节假期 · 38 天 (已过 92%)' },
+  { id:'pomodoro',    title:'手表番茄钟',   sub:'24:18 深度专注中 · 第 2 轮' },
+  { id:'market',      title:'行情小趋势',   sub:'现货黄金 AU9999 · 618.4 (+1.28%)' },
+  { id:'world_clock', title:'世界三城时钟', sub:'纽约 08:37 · 伦敦 13:37 · 东京 22:37' },
+  { id:'live',        title:'即时活动槽位', sub:'✈ CA1832 登机中 · B12 登机口' },
+  { id:'quote',       title:'个人座右铭',   sub:'Less, but better. — Dieter Rams' },
+  { id:'lunar',       title:'黄历与节气',   sub:'十月廿六 · 大雪 3天后' },
+];
+
+const RINGS = [
+  { id:'weather',  name:'热力气温', color:'#FFD60A', desc:'24段热力色环 · 20°' },
+  { id:'battery',  name:'手表电量', color:'#30D158', desc:'闪电电量环 · 93%' },
+  { id:'heart',    name:'实时心率', color:'#FF375F', desc:'红心心率环 · 61 BPM' },
+  { id:'activity', name:'三环活力', color:'#FF2D55', desc:'三层同心活力环' },
+  { id:'aqi',      name:'空气质量', color:'#30D158', desc:'五色AQI弧 · 38良' },
+  { id:'calendar', name:'今日日期', color:'#FF3B30', desc:'周五 · 4日历微件' },
+  { id:'moon',     name:'月相盈亏', color:'#E5E5EA', desc:'天文月相 · 盈凸月' },
+  { id:'diet',     name:'饮食余量', color:'#FF6B1A', desc:'火苗进度环 · 69%' },
+  { id:'steps',    name:'今日步数', color:'#30D158', desc:'步数达标环 · 7.8k' },
+  { id:'calories', name:'活动千卡', color:'#FF2D55', desc:'千卡消耗环 · 286' },
+  { id:'exercise', name:'锻炼分钟', color:'#A4FA38', desc:'锻炼时长环 · 24分' },
+  { id:'stand',    name:'站立小时', color:'#00F5EA', desc:'站立小时环 · 8h' },
+  { id:'uv',       name:'紫外指数', color:'#FF9F0A', desc:'紫外指数环 · UV 2' },
+];
+
+const THERMAL_STOPS = [[48,209,88],[168,224,54],[255,214,10],[255,159,10],[255,69,58]];
+const AQI_STOPS     = [[48,209,88],[255,214,10],[255,159,10],[255,69,58],[191,90,242]];
+
+function getRulerMeta(id) {
+  return RULER_METRICS.find(m => m.id === id) || RULER_METRICS[0];
+}
+function isClockRingsMode(sc) { return sc.layout === 'ultra_tall'; }
+function supportsMiddleCards(sc) { return !isClockRingsMode(sc); }
+function hasSideRulers(sc) { return sc.bezel === 'v2a' || sc.bezel === 'v2b'; }
+function isNightForced(sc) { return sc.nightMode === 'on'; }
+function canToggleMultiColor(sc) {
+  const pal = PALETTES[sc.themeId] || PALETTES.white;
+  return !isNightForced(sc) && pal.multi;
+}
+function effectiveColorMode(sc) {
+  return canToggleMultiColor(sc) ? sc.colorMode : 'mono';
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w/2, h/2);
+  ctx.beginPath(); ctx.moveTo(x+rr,y); ctx.lineTo(x+w-rr,y); ctx.arcTo(x+w,y,x+w,y+rr,rr);
+  ctx.lineTo(x+w,y+h-rr); ctx.arcTo(x+w,y+h,x+w-rr,y+h,rr); ctx.lineTo(x+rr,y+h);
+  ctx.arcTo(x,y+h,x,y+h-rr,rr); ctx.lineTo(x,y+rr); ctx.arcTo(x,y,x+rr,y,rr); ctx.closePath();
+}
+
+function racetrackPoint(tNorm) {
+  const L=8, T=8, R=382, B=442, cr=86, halfTop=195-(L+cr), topW=R-L-2*cr, sideH=B-T-2*cr, arcLen=(Math.PI/2)*cr, total=2*topW+2*sideH+4*arcLen;
+  let d = (tNorm % 1) * total; if (d < 0) d += total;
+  if (d < halfTop) return { x:195+d, y:T, nx:0, ny:1 }; d -= halfTop;
+  if (d < arcLen) { const a=-Math.PI/2+d/cr; return { x:R-cr+Math.cos(a)*cr, y:T+cr+Math.sin(a)*cr, nx:-Math.cos(a), ny:-Math.sin(a) }; } d -= arcLen;
+  if (d < sideH) return { x:R, y:T+cr+d, nx:-1, ny:0 }; d -= sideH;
+  if (d < arcLen) { const a=d/cr; return { x:R-cr+Math.cos(a)*cr, y:B-cr+Math.sin(a)*cr, nx:-Math.cos(a), ny:-Math.sin(a) }; } d -= arcLen;
+  if (d < topW) return { x:R-cr-d, y:B, nx:0, ny:-1 }; d -= topW;
+  if (d < arcLen) { const a=Math.PI/2+d/cr; return { x:L+cr+Math.cos(a)*cr, y:B-cr+Math.sin(a)*cr, nx:-Math.cos(a), ny:-Math.sin(a) }; } d -= arcLen;
+  if (d < sideH) return { x:L, y:B-cr-d, nx:1, ny:0 }; d -= sideH;
+  if (d < arcLen) { const a=Math.PI+d/cr; return { x:L+cr+Math.cos(a)*cr, y:T+cr+Math.sin(a)*cr, nx:-Math.cos(a), ny:-Math.sin(a) }; } d -= arcLen;
+  return { x:L+cr+d, y:T, nx:0, ny:1 };
+}
+
+function sideRulerPoint(side, t) {
+  const r=86, cyBot=354, cyTop=96, cxL=96, aSpan=(56*Math.PI)/180, arcLen=r*aSpan, midLen=cyBot-cyTop, total=arcLen*2+midLen;
+  const d = Math.max(0, Math.min(1, t)) * total;
+  let x, y, nx, ny;
+  if (d < arcLen) { const a=(124*Math.PI)/180+d/r; x=cxL+Math.cos(a)*r; y=cyBot+Math.sin(a)*r; nx=-Math.cos(a); ny=-Math.sin(a); }
+  else if (d < arcLen + midLen) { x=cxL-r; y=cyBot-(d-arcLen); nx=1; ny=0; }
+  else { const a=Math.PI+(d-arcLen-midLen)/r; x=cxL+Math.cos(a)*r; y=cyTop+Math.sin(a)*r; nx=-Math.cos(a); ny=-Math.sin(a); }
+  return side === 'right' ? { x:390-x, y, nx:-nx, ny } : { x, y, nx, ny };
+}
+
+function drawDashedLine(ctx, x1, y1, x2, y2, dash, gap) {
+  ctx.save();
+  ctx.setLineDash([dash, gap]);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.restore();
+}
+
+function drawVectorHeart(ctx, cx, cy, size, color) {
+  const s = size / 10;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + 4.2 * s);
+  ctx.bezierCurveTo(cx - 5.6 * s, cy + 0.5 * s, cx - 5.5 * s, cy - 4.2 * s, cx - 2.0 * s, cy - 4.2 * s);
+  ctx.bezierCurveTo(cx - 0.5 * s, cy - 4.2 * s, cx, cy - 2.6 * s, cx, cy - 2.6 * s);
+  ctx.bezierCurveTo(cx, cy - 2.6 * s, cx + 0.5 * s, cy - 4.2 * s, cx + 2.0 * s, cy - 4.2 * s);
+  ctx.bezierCurveTo(cx + 5.5 * s, cy - 4.2 * s, cx + 5.6 * s, cy + 0.5 * s, cx, cy + 4.2 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCloudShape(ctx, cx, cy, scale, fillStyle) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = fillStyle;
+  ctx.beginPath();
+  ctx.arc(-4.2, 1.5, 4.2, 0, Math.PI * 2);
+  ctx.arc(0.4, -1.6, 5.2, 0, Math.PI * 2);
+  ctx.arc(4.8, 1.5, 3.8, 0, Math.PI * 2);
+  ctx.rect(-4.2, 0.5, 9.0, 5.2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWeatherGlyph(ctx, cx, cy, kind) {
+  ctx.save();
+  if (kind === 'sun') {
+    const g = ctx.createRadialGradient(cx - 1.2, cy - 1.2, 1, cx, cy, 5.5);
+    g.addColorStop(0, '#FFF29C'); g.addColorStop(0.6, '#FFD60A'); g.addColorStop(1, '#FF9F0A');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, 4.8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#FFD60A'; ctx.lineWidth = 1.45; ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 6.8, cy + Math.sin(a) * 6.8);
+      ctx.lineTo(cx + Math.cos(a) * 9.0, cy + Math.sin(a) * 9.0);
+      ctx.stroke();
+    }
+  } else if (kind === 'partly') {
+    const sg = ctx.createRadialGradient(cx + 3.5, cy - 4.0, 0.8, cx + 4.0, cy - 3.5, 4.5);
+    sg.addColorStop(0, '#FFE770'); sg.addColorStop(1, '#FF9F0A');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(cx + 4.0, cy - 3.5, 4.0, 0, Math.PI * 2); ctx.fill();
+    const cg = ctx.createLinearGradient(0, cy - 4, 0, cy + 6);
+    cg.addColorStop(0, '#F5F5FA'); cg.addColorStop(1, '#B8B8C2');
+    drawCloudShape(ctx, cx - 1.2, cy + 1.8, 0.92, cg);
+  } else if (kind === 'cloudy') {
+    const cg = ctx.createLinearGradient(0, cy - 5, 0, cy + 6);
+    cg.addColorStop(0, '#E2E2EA'); cg.addColorStop(1, '#8E8E98');
+    drawCloudShape(ctx, cx, cy + 0.5, 1.0, cg);
+  } else if (kind === 'rain') {
+    const cg = ctx.createLinearGradient(0, cy - 6, 0, cy + 3);
+    cg.addColorStop(0, '#D4D8E2'); cg.addColorStop(1, '#8890A0');
+    drawCloudShape(ctx, cx, cy - 1.5, 0.92, cg);
+    ctx.strokeStyle = '#32ADE6'; ctx.lineWidth = 1.45; ctx.lineCap = 'round';
+    [-3.8, 0.2, 4.2].forEach((dx, idx) => {
+      const y0 = cy + 4.6 + (idx === 1 ? 1.0 : 0);
+      ctx.beginPath(); ctx.moveTo(cx + dx, y0); ctx.lineTo(cx + dx - 1.5, y0 + 3.8); ctx.stroke();
+    });
+  } else {
+    // Clear night crescent moon + 4-pt star
+    ctx.fillStyle = '#FFD60A';
+    ctx.beginPath(); ctx.arc(cx - 1, cy, 5.8, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.arc(cx + 2.2, cy - 1.8, 4.9, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    // tiny sparkle star
+    const sx = cx + 5.8, sy = cy - 4.8;
+    ctx.fillStyle = '#FFE875';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 2.6); ctx.lineTo(sx + 0.8, sy - 0.8); ctx.lineTo(sx + 2.6, sy);
+    ctx.lineTo(sx + 0.8, sy + 0.8); ctx.lineTo(sx, sy + 2.6); ctx.lineTo(sx - 0.8, sy + 0.8);
+    ctx.lineTo(sx - 2.6, sy); ctx.lineTo(sx - 0.8, sy - 0.8); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawDateHeader(ctx, x, y, sec, topC, isNight) {
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+  const leftTxt = '12月4日';
+  const rightTxt = ' 周五';
+  const w1 = ctx.measureText(leftTxt).width;
+  const w2 = ctx.measureText(rightTxt).width;
+  const startX = x - (w1 + w2) / 2;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = sec;
+  ctx.fillText(leftTxt, startX, y);
+  ctx.fillStyle = isNight ? '#FF5E54' : 'rgba(255,255,255,0.88)';
+  ctx.fillText(rightTxt, startX + w1, y);
+  ctx.restore();
+}
+
+function renderWatchToCanvas(cv, stateCfg, cardIdx = 0, liveObj = null) {
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 390, 450);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 390, 450);
+
+  const isNight = isNightForced(stateCfg);
+  const pal = PALETTES[stateCfg.themeId] || PALETTES.white;
+  const accent = isNight ? '#FF3B30' : pal.accent;
+  const sec = isNight ? '#B83028' : pal.sec;
+  const topC = isNight ? '#FF3B30' : (stateCfg.themeId === 'sand' ? '#EED7AE' : (stateCfg.themeId === 'orange' ? '#FF7D3B' : (stateCfg.themeId === 'starlight' ? '#EFEBE2' : '#FFFFFF')));
+  const isMulti = !isNight && effectiveColorMode(stateCfg) === 'multi';
+  const glassTint = isNight ? 'rgba(255,59,48,0.08)' : pal.glassTint;
+
+  // 1. Solar Backdrop
+  if (stateCfg.layout === 'solar') {
+    const g = ctx.createLinearGradient(0, 0, 0, 450);
+    g.addColorStop(0.0, '#0B132B'); g.addColorStop(0.45, '#251D44');
+    g.addColorStop(0.82, '#733224'); g.addColorStop(1.0, '#B8531E');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 390, 450);
+  }
+
+  // 2. Outer Bezels
+  const hasDual = stateCfg.bezel === 'v2a' || stateCfg.bezel === 'v2b';
+  const isCompass = stateCfg.bezel === 'compass';
+  if (hasDual) {
+    const lMet = getRulerMeta(stateCfg.leftRuler || 'aqi');
+    const rMet = getRulerMeta(stateCfg.rightRuler || 'uv');
+    [['left', lMet.ratio, lMet.title, lMet.status], ['right', rMet.ratio, rMet.title, rMet.status]].forEach(([side, ratio, topTx, botTx]) => {
+      const count = 75, act = Math.round(ratio * count); ctx.lineCap = 'round';
+      if (stateCfg.bezel === 'v2a') {
+        for (let i = 0; i <= count; i++) {
+          const pt = sideRulerPoint(side, i / count), isS = i % 10 === 0, isM = !isS && i % 5 === 0;
+          const isP = i === act, len = isP ? 16 : (isS ? 13.5 : (isM ? 9.5 : 6));
+          if (isP) {
+            ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x+pt.nx*(len+2), pt.y+pt.ny*(len+2));
+            ctx.strokeStyle = accent + '70'; ctx.lineWidth = 6; ctx.stroke();
+          }
+          ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x+pt.nx*len, pt.y+pt.ny*len);
+          ctx.lineWidth = isP ? 2.6 : (isS ? 2.1 : (isM ? 1.5 : 1.05));
+          ctx.strokeStyle = isP ? '#FFD4AD' : (i < act ? accent : (isS ? '#6E6E74' : '#3E3E43'));
+          ctx.stroke();
+        }
+      } else {
+        // V2-B Bold Apple Watch Ultra Training / Vitals Machined-Titanium Capsule Gauge
+        for (let i = 0; i <= count; i++) {
+          const t = i / count;
+          if (t > 0.18 && t < 0.82) continue; // Clean breathing gap around vertical capsule
+          const pt = sideRulerPoint(side, t), isS = i % 10 === 0, isM = !isS && i % 5 === 0;
+          const len = isS ? 11.5 : (isM ? 8.0 : 5.0);
+          ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x+pt.nx*len, pt.y+pt.ny*len);
+          ctx.lineWidth = isS ? 2.0 : (isM ? 1.45 : 1.0);
+          ctx.strokeStyle = isS ? '#868690' : (isM ? '#585862' : '#32323A');
+          ctx.stroke();
+        }
+
+        const px = side === 'left' ? 18 : 372;
+        const yTop = 122, yBot = 328;
+        const valY = yBot - Math.max(0.10, Math.min(0.90, ratio)) * (yBot - yTop);
+
+        // Bold recessed machined-titanium vertical capsule track (width 11px, r=5.5)
+        const trackG = ctx.createLinearGradient(px - 5.5, 0, px + 5.5, 0);
+        trackG.addColorStop(0, '#202028'); trackG.addColorStop(1, '#14141A');
+        roundRectPath(ctx, px - 5.5, yTop, 11.0, yBot - yTop, 5.5);
+        ctx.fillStyle = trackG; ctx.fill();
+        ctx.lineWidth = 1.1; ctx.strokeStyle = '#44444F'; ctx.stroke();
+
+        // Subtle watchOS Vitals/Training baseline range band (y=186..264)
+        roundRectPath(ctx, px - 4.3, 186, 8.6, 78, 2.0);
+        ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.moveTo(px - 4.3, 186); ctx.lineTo(px + 4.3, 186); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px - 4.3, 264); ctx.lineTo(px + 4.3, 264); ctx.stroke();
+
+        // Substantial luminous fill (width 8.6px, r=4.3)
+        const fillH = Math.max(8.6, (yBot - 1.2) - valY);
+        const barG = ctx.createLinearGradient(0, yBot - 1.2, 0, valY);
+        barG.addColorStop(0.0, accent + '8C');
+        barG.addColorStop(0.72, accent);
+        barG.addColorStop(1.0, '#FFDAB3');
+        roundRectPath(ctx, px - 4.3, valY, 8.6, fillH, 4.3);
+        ctx.fillStyle = barG; ctx.fill();
+
+        // Coaxial Apple Vitals floating titanium indicator capsule (15x26, r=7.5)
+        ctx.save();
+        ctx.shadowColor = accent + '47'; ctx.shadowBlur = 6;
+        const capG = ctx.createLinearGradient(0, valY - 13, 0, valY + 13);
+        capG.addColorStop(0, '#181820'); capG.addColorStop(1, '#0A0A0E');
+        roundRectPath(ctx, px - 7.5, valY - 13, 15.0, 26.0, 7.5);
+        ctx.fillStyle = capG; ctx.fill();
+        ctx.lineWidth = 2.0; ctx.strokeStyle = '#F2F2F7'; ctx.stroke();
+        ctx.restore();
+
+        // Center glowing white-accent dot
+        ctx.beginPath(); ctx.arc(px, valY, 4.4, 0, Math.PI*2); ctx.fillStyle = accent + '59'; ctx.fill();
+        ctx.beginPath(); ctx.arc(px, valY, 3.2, 0, Math.PI*2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+      }
+      const lx = side === 'left' ? 73 : 317, angTop = (side === 'left' ? -17 : 17) * Math.PI/180;
+      [[lx, 20, angTop, topTx, '#98989F'], [lx, 430, -angTop, botTx, accent]].forEach(([x,y,a,t,c]) => {
+        ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.fillStyle=c; ctx.font='600 11px "Microsoft YaHei", sans-serif';
+        ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(t, 0, 0); ctx.restore();
+      });
+    });
+  } else if (stateCfg.bezel === 'seconds') {
+    const activeTicks = 74; ctx.lineCap = 'round';
+    for (let i = 0; i < 120; i++) {
+      const pt = racetrackPoint(i / 120), isM = i % 10 === 0, lit = i <= activeTicks, isHead = i === activeTicks;
+      const dist = activeTicks - i;
+      const inTail = lit && dist >= 0 && dist <= 10;
+      const len = isHead ? 14 : (isM ? 11.2 : 6.8);
+      ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x+pt.nx*len, pt.y+pt.ny*len);
+      ctx.lineWidth = isHead ? 2.4 : (isM ? 1.9 : 1.05);
+      if (isHead) ctx.strokeStyle = '#FFFFFF';
+      else if (inTail) {
+        const alphaHex = Math.round((1 - dist / 11) * 200 + 55).toString(16).padStart(2, '0');
+        ctx.strokeStyle = accent + alphaHex;
+      } else if (lit) {
+        ctx.strokeStyle = accent + '73';
+      } else {
+        ctx.strokeStyle = isM ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.12)';
+      }
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(195, 8, 3.2, 0, Math.PI*2); ctx.fillStyle = accent; ctx.fill();
+  } else if (isCompass) {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 72; i++) {
+      const pt = racetrackPoint(i / 72), isC = i % 18 === 0, isM = i % 9 === 0, len = isC ? 11.5 : (isM ? 8.0 : 4.8);
+      ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x+pt.nx*len, pt.y+pt.ny*len);
+      ctx.lineWidth = isC ? 2.1 : 1.05;
+      ctx.strokeStyle = i === 0 ? '#FF453A' : (isM ? 'rgba(255,255,255,0.50)' : 'rgba(255,255,255,0.20)');
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#FF453A';
+    ctx.beginPath(); ctx.moveTo(195, 19); ctx.lineTo(191.5, 13.5); ctx.lineTo(198.5, 13.5); ctx.closePath(); ctx.fill();
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='#FF453A'; ctx.font='700 12.5px "SFProRound", sans-serif'; ctx.fillText('N', 195, 30);
+    ctx.fillStyle='#8E8E93'; ctx.font='600 11.5px "SFProRound", sans-serif';
+    ctx.fillText('S', 195, 422); ctx.fillText('W', 28, 225); ctx.fillText('E', 362, 225);
+  }
+
+  // 3. Mode 1: 时钟 + 三环
+  if (stateCfg.layout === 'ultra_tall') {
+    drawDateHeader(ctx, 195, isCompass ? 58 : 50, sec, topC, isNight);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle=topC; ctx.font='300 166px "AntonioLight", sans-serif';
+    ctx.fillText('13:22', 195, isCompass ? 184 : 178);
+    drawBottomRings(ctx, stateCfg, 344, hasDual ? 84 : 78, hasDual ? 306 : 312, accent, sec, topC, isMulti, isNight, glassTint);
+    return;
+  }
+
+  // 4. Mode 2: 时钟 + 组件 + 三环
+  if (stateCfg.layout === 'infograph') {
+    const inset = hasDual || isCompass;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle=accent; ctx.font='700 16px "Microsoft YaHei", sans-serif'; ctx.fillText('周五', inset ? 96 : 80, inset ? 62 : 56);
+    ctx.fillStyle=topC; ctx.font='600 42px "SFProRound", sans-serif'; ctx.fillText('4', inset ? 96 : 80, inset ? 98 : 94);
+    ctx.fillStyle=topC; ctx.font=`500 ${inset ? 68 : 74}px "SFProRound", sans-serif`; ctx.fillText('10:09', inset ? 248 : 244, inset ? 86 : 82);
+    const cLeft = hasDual ? 48 : (isCompass ? 46 : 32), cW = hasDual ? 294 : (isCompass ? 298 : 326);
+    drawMiddleCard(ctx, stateCfg, cLeft, 156, cW, 106, accent, sec, topC, glassTint, cardIdx, liveObj);
+    drawBottomRings(ctx, stateCfg, 336, hasDual ? 84 : 78, hasDual ? 306 : 312, accent, sec, topC, isMulti, isNight, glassTint);
+    return;
+  }
+
+  drawDateHeader(ctx, 195, isCompass ? 60 : 50, sec, topC, isNight);
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  if (stateCfg.themeId === 'volt' && !isNight) {
+    ctx.save(); ctx.translate(195, isCompass ? 118 : 114); ctx.transform(1, 0, -0.14, 1, 0, 0);
+    ctx.fillStyle=topC; ctx.font='600 88px "SFProRound", sans-serif'; ctx.fillText('10:09', 0, 0); ctx.restore();
+  } else {
+    ctx.fillStyle=topC; ctx.font='500 90px "SFProRound", sans-serif';
+    ctx.fillText(stateCfg.layout === 'solar' ? '18:24' : '10:09', 195, isCompass ? 118 : 114);
+  }
+  const cLeft = hasDual ? 48 : (isCompass ? 46 : 34), cW = hasDual ? 294 : (isCompass ? 298 : 322);
+  drawMiddleCard(ctx, stateCfg, cLeft, 173, cW, 106, accent, sec, topC, glassTint, cardIdx, liveObj);
+  drawBottomRings(ctx, stateCfg, 346, hasDual ? 84 : 78, hasDual ? 306 : 312, accent, sec, topC, isMulti, isNight, glassTint);
+}
+
+function drawGlassBox(ctx, x, y, w, h, r, isGlass, glassTint) {
+  if (isGlass) {
+    roundRectPath(ctx, x, y, w, h, r); ctx.fillStyle = 'rgba(22,22,26,0.78)'; ctx.fill();
+    roundRectPath(ctx, x, y, w, h, r); ctx.fillStyle = glassTint; ctx.fill();
+    ctx.save(); roundRectPath(ctx, x, y, w, h, r); ctx.clip();
+    const sh = ctx.createLinearGradient(0, y, 0, y + h * 0.48);
+    sh.addColorStop(0, 'rgba(255,255,255,0.09)'); sh.addColorStop(1, 'transparent');
+    ctx.fillStyle = sh; ctx.fillRect(x, y, w, h * 0.48); ctx.restore();
+    const rim = ctx.createLinearGradient(0, y, 0, y+h);
+    rim.addColorStop(0, 'rgba(255,255,255,0.22)'); rim.addColorStop(0.5, 'rgba(255,255,255,0.06)'); rim.addColorStop(1, 'rgba(255,255,255,0.09)');
+    roundRectPath(ctx, x+0.45, y+0.45, w-0.9, h-0.9, r); ctx.lineWidth = 0.9; ctx.strokeStyle = rim; ctx.stroke();
+  } else {
+    roundRectPath(ctx, x, y, w, h, r); ctx.fillStyle='#141417'; ctx.fill();
+    ctx.lineWidth=1; ctx.strokeStyle='#28282E'; ctx.stroke();
+  }
+}
+
+function drawMiddleCard(ctx, sc, x, y, w, h, accent, sec, topC, glassTint, cardIdx, liveObj) {
+  drawGlassBox(ctx, x, y, w, h, 22, sc.cardSurface === 'glass', glassTint);
+  ctx.textBaseline = 'middle';
+  if (liveObj) {
+    ctx.textAlign='left'; ctx.fillStyle='#FF9F0A'; ctx.font='700 12px "Microsoft YaHei", sans-serif'; ctx.fillText(liveObj.tag, x+18, y+22);
+    ctx.textAlign='right'; ctx.fillStyle='#30D158'; ctx.fillText(liveObj.badge || 'LIVE', x+w-18, y+22);
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='700 19px "Microsoft YaHei", sans-serif'; ctx.fillText(liveObj.title, x+18, y+52);
+    ctx.fillStyle=sec; ctx.font='12px "Microsoft YaHei", sans-serif'; ctx.fillText(liveObj.sub, x+18, y+82);
+    return;
+  }
+  const cards = (sc.middleCards && sc.middleCards.length) ? sc.middleCards : ['diet'];
+  const id = cards[cardIdx % cards.length];
+  if (id === 'diet') {
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='600 21px "SFProRound", sans-serif'; ctx.fillText('1240', x+18, y+27);
+    const wVal = ctx.measureText('1240').width;
+    ctx.fillStyle='#8E8E93'; ctx.font='500 12px "SFProRound", sans-serif'; ctx.fillText(' / 1800 kcal', x+21+wVal, y+29);
+    roundRectPath(ctx, x+w-74, y+16, 56, 20, 10); ctx.fillStyle=accent+'28'; ctx.fill();
+    ctx.textAlign='center'; ctx.fillStyle=accent; ctx.font='700 11px "Microsoft YaHei", sans-serif'; ctx.fillText('剩 560', x+w-46, y+26.5);
+    const bw = w - 36;
+    roundRectPath(ctx, x+18, y+50, bw, 5.5, 2.75); ctx.fillStyle='rgba(255,255,255,0.10)'; ctx.fill();
+    roundRectPath(ctx, x+18, y+50, bw*0.35, 5.5, 2.75); ctx.fillStyle='#FF9F0A'; ctx.fill();
+    roundRectPath(ctx, x+18+bw*0.365, y+50, bw*0.24, 5.5, 2.75); ctx.fillStyle='#30D158'; ctx.fill();
+    roundRectPath(ctx, x+18+bw*0.62, y+50, bw*0.11, 5.5, 2.75); ctx.fillStyle='#32ADE6'; ctx.fill();
+    [['碳 140g','#FF9F0A',0],['蛋 95g','#30D158',82],['脂 42g','#32ADE6',160]].forEach(([t,c,dx])=>{
+      ctx.beginPath(); ctx.arc(x+21+dx, y+80, 2.8, 0, Math.PI*2); ctx.fillStyle=c; ctx.fill();
+      ctx.textAlign='left'; ctx.fillStyle=sec; ctx.font='500 11.5px "Microsoft YaHei", sans-serif'; ctx.fillText(t, x+28+dx, y+80);
+    });
+  } else if (id === 'diet_net') {
+    [['摄入','1240',topC],['消耗','420','#FF375F'],['净余量','+560','#30D158']].forEach(([l,v,c],i) => {
+      const cx = x + 46 + i*((w-92)/2);
+      ctx.textAlign='center'; ctx.fillStyle='#8E8E93'; ctx.font='11px "Microsoft YaHei", sans-serif'; ctx.fillText(l, cx, y+20);
+      ctx.fillStyle=c; ctx.font='600 18px "SFProRound", sans-serif'; ctx.fillText(v, cx, y+43);
+      if (i < 2) {
+        const divX = cx + (w-92)/4;
+        ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(divX, y+18); ctx.lineTo(divX, y+52); ctx.stroke();
+      }
+    });
+    roundRectPath(ctx, x+18, y+66, w-36, 5, 2.5); ctx.fillStyle='rgba(255,255,255,0.10)'; ctx.fill();
+    roundRectPath(ctx, x+18, y+66, (w-36)*0.55, 5, 2.5); ctx.fillStyle=accent; ctx.fill();
+    roundRectPath(ctx, x+18+(w-36)*0.565, y+66, (w-36)*0.24, 5, 2.5); ctx.fillStyle='#30D158'; ctx.fill();
+    ctx.textAlign='left'; ctx.fillStyle=sec; ctx.font='11px "Microsoft YaHei", sans-serif'; ctx.fillText('含运动预算 2220 kcal', x+18, y+88);
+  } else if (id === 'hr_chart') {
+    // Redesigned Apple Watch Heart Rate Card
+    drawVectorHeart(ctx, x + 23, y + 20, 9.5, '#FF375F');
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='600 19px "SFProRound", sans-serif'; ctx.fillText('61', x+32, y+19.5);
+    const wBpm = ctx.measureText('61').width;
+    ctx.fillStyle='#FF5E7E'; ctx.font='600 10px "SFProRound", sans-serif'; ctx.fillText('BPM', x+35+wBpm, y+21.5);
+    ctx.fillStyle='#8E8E93'; ctx.font='500 10px "Microsoft YaHei", sans-serif'; ctx.fillText('· 刚才', x+59+wBpm, y+21.5);
+    ctx.textAlign='right'; ctx.fillStyle='#8E8E93'; ctx.font='600 10.5px "SFProRound", sans-serif'; ctx.fillText('52–118', x+w-16, y+20);
+
+    const chartL = x + 18, chartR = x + w - 36, chartT = y + 36, chartB = y + 84;
+    [['120', chartT], ['80', (chartT+chartB)/2], ['50', chartB]].forEach(([lbl, gy]) => {
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 0.8;
+      drawDashedLine(ctx, chartL, gy, chartR, gy, 2, 3);
+      ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,0.34)'; ctx.font = '600 8.5px "SFProRound", sans-serif';
+      ctx.fillText(lbl, x + w - 16, gy);
+    });
+
+    const bars = [
+      [0.14,0.20],[0.15,0.19],[0.18,0.32],[0.24,0.44],[0.20,0.48],[0.36,0.78],[0.42,0.88],
+      [0.34,0.68],[0.24,0.52],[0.18,0.38],[0.22,0.58],[0.46,0.92],[0.34,0.70],[0.26,0.50],
+      [0.18,0.36],[0.15,0.22],[0.16,0.34],[0.22,0.44],[0.19,0.38],[0.14,0.19],[0.18,0.34],[0.20,0.24],
+    ];
+    const barG = ctx.createLinearGradient(0, chartT, 0, chartB);
+    barG.addColorStop(0, '#FF375F'); barG.addColorStop(1, '#B81D40');
+    ctx.lineCap = 'round';
+    bars.forEach(([lo, hi], i) => {
+      const bx = chartL + 4 + i * ((chartR - chartL - 8) / (bars.length - 1));
+      const yHi = chartB - hi * (chartB - chartT);
+      const yLo = chartB - lo * (chartB - chartT);
+      if (i === bars.length - 1) {
+        ctx.beginPath(); ctx.arc(bx, yHi, 5.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,55,95,0.35)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(bx, yHi, 2.7, 0, Math.PI * 2); ctx.fillStyle = '#FF6B8A'; ctx.fill();
+      } else if (hi - lo < 0.08) {
+        ctx.beginPath(); ctx.arc(bx, (yHi + yLo) / 2, 1.8, 0, Math.PI * 2); ctx.fillStyle = '#E02850'; ctx.fill();
+      } else {
+        ctx.strokeStyle = barG; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(bx, yHi); ctx.lineTo(bx, yLo); ctx.stroke();
+      }
+    });
+
+    const axisLabels = [['00', 0], ['06', 0.25], ['12', 0.5], ['18', 0.75], ['现在', 1.0]];
+    axisLabels.forEach(([t, p]) => {
+      const ax = chartL + 4 + p * (chartR - chartL - 8);
+      ctx.textAlign = p === 1 ? 'right' : (p === 0 ? 'left' : 'center');
+      ctx.fillStyle = p === 1 ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.34)';
+      ctx.font = '500 8.5px "Microsoft YaHei", sans-serif';
+      ctx.fillText(t, ax, y + 95);
+    });
+  } else if (id === 'activity_3') {
+    // Redesigned Apple Fitness WatchOS Card (Left Concentric Rings + Right 3-Row Stack)
+    const rcx = x + 46, rcy = y + 53;
+    const rings = [
+      [28.0, 0.74, '#FA114F'],
+      [20.5, 0.82, '#92E82A'],
+      [13.0, 0.68, '#00D4FF'],
+    ];
+    ctx.lineCap = 'round'; ctx.lineWidth = 5.4;
+    rings.forEach(([rad, pct, col]) => {
+      ctx.strokeStyle = col + '30';
+      ctx.beginPath(); ctx.arc(rcx, rcy, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.arc(rcx, rcy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+    });
+
+    const rx = x + 90, rw = w - 106;
+    const rows = [
+      ['活动', '158', '/400 千卡', 0.42, '#FA114F'],
+      ['锻炼', '18',  '/30 分钟',  0.62, '#A4FA38'],
+      ['站立', '8',   '/12 小时',  0.68, '#00F5EA'],
+    ];
+    rows.forEach(([lbl, val, goal, pct, col], i) => {
+      const ry = y + 23 + i * 28.5;
+      ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.font = '700 10.5px "Microsoft YaHei", sans-serif';
+      ctx.fillText(lbl, rx, ry);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#8E8E93'; ctx.font = '500 10px "Microsoft YaHei", sans-serif';
+      const gw = ctx.measureText(goal).width;
+      ctx.fillText(goal, rx + rw, ry + 0.5);
+      ctx.fillStyle = topC; ctx.font = '600 13.5px "SFProRound", sans-serif';
+      ctx.fillText(val, rx + rw - gw - 2, ry);
+      roundRectPath(ctx, rx, ry + 8.5, rw, 3.2, 1.6); ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
+      roundRectPath(ctx, rx, ry + 8.5, rw * pct, 3.2, 1.6); ctx.fillStyle = col; ctx.fill();
+    });
+  } else if (id === 'water') {
+    // Crisp vector water droplet + glass blue pill
+    ctx.save();
+    const wx = x + 23, wy = y + 23;
+    ctx.fillStyle = '#32ADE6';
+    ctx.beginPath(); ctx.moveTo(wx, wy - 6);
+    ctx.bezierCurveTo(wx + 5, wy, wx + 5, wy + 5.5, wx, wy + 5.5);
+    ctx.bezierCurveTo(wx - 5, wy + 5.5, wx - 5, wy, wx, wy - 6); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.textAlign='left'; ctx.fillStyle='#32ADE6'; ctx.font='700 11.5px "Microsoft YaHei", sans-serif'; ctx.fillText('今日饮水', x+33, y+23);
+    ctx.fillStyle=topC; ctx.font='600 20px "SFProRound", sans-serif'; ctx.fillText('1400', x+18, y+53);
+    const ww = ctx.measureText('1400').width;
+    ctx.fillStyle='#8E8E93'; ctx.font='500 11.5px "SFProRound", sans-serif'; ctx.fillText(' / 2000 ml', x+21+ww, y+55);
+    roundRectPath(ctx, x+18, y+78, w-122, 5.5, 2.75); ctx.fillStyle='rgba(255,255,255,0.10)'; ctx.fill();
+    const wg = ctx.createLinearGradient(x+18, 0, x+18+(w-122)*0.7, 0);
+    wg.addColorStop(0, '#0A84FF'); wg.addColorStop(1, '#5AC8FA');
+    roundRectPath(ctx, x+18, y+78, (w-122)*0.7, 5.5, 2.75); ctx.fillStyle=wg; ctx.fill();
+    roundRectPath(ctx, x+w-88, y+27, 70, 52, 16); ctx.fillStyle='rgba(10,132,255,0.24)'; ctx.fill();
+    ctx.lineWidth=1; ctx.strokeStyle='rgba(90,200,250,0.55)'; ctx.stroke();
+    ctx.textAlign='center'; ctx.fillStyle='#5AC8FA'; ctx.font='700 14px "SFProRound", sans-serif'; ctx.fillText('+250', x+w-53, y+45);
+    ctx.fillStyle='#E5F4FF'; ctx.font='500 10.5px "Microsoft YaHei", sans-serif'; ctx.fillText('喝一杯', x+w-53, y+64);
+  } else if (id === 'weather_5h') {
+    // Redesigned Apple Weather Hourly Card (SF-style Vector Icons + Active Pill + Thermal Curve)
+    const hrs = ['现在', '15时', '16时', '17时', '18时'];
+    const kinds = ['sun', 'partly', 'cloudy', 'rain', 'night'];
+    const tps = ['20°', '21°', '19°', '17°', '15°'];
+    const vals = [20, 21, 19, 17, 15];
+    const colW = (w - 28) / 5;
+    const xs = hrs.map((_, i) => x + 14 + colW * (i + 0.5));
+
+    // Subtle frosted capsule behind active "现在" column
+    roundRectPath(ctx, xs[0] - colW * 0.44, y + 11, colW * 0.88, h - 22, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.075)'; ctx.fill();
+
+    // Subtle thermal trend sparkline connecting temperature points
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,214,10,0.34)'; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    xs.forEach((cx, i) => {
+      const py = y + 73 - ((vals[i] - 14) / 8) * 9;
+      if (i === 0) ctx.moveTo(cx, py); else ctx.lineTo(cx, py);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    for (let i = 0; i < 5; i++) {
+      const cx = xs[i];
+      ctx.textAlign='center';
+      ctx.fillStyle = i === 0 ? '#FFFFFF' : sec;
+      ctx.font = `${i === 0 ? 700 : 500} 10.5px "Microsoft YaHei", sans-serif`;
+      ctx.fillText(hrs[i], cx, y + 22);
+      drawWeatherGlyph(ctx, cx, y + 48, kinds[i]);
+      ctx.fillStyle = i === 0 ? '#FFFFFF' : topC;
+      ctx.font = `${i === 0 ? 700 : 600} 13.5px "SFProRound", sans-serif`;
+      ctx.fillText(tps[i], cx, y + 85);
+    }
+  } else if (id === 'sun_arc') {
+    // Redesigned Apple Solar Daylight & Twilight Sine Curve Card
+    // Header
+    ctx.save();
+    ctx.strokeStyle = accent; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x + 18, y + 22); ctx.lineTo(x + 30, y + 22); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + 24, y + 22, 3.6, Math.PI, 0); ctx.stroke();
+    ctx.restore();
+    ctx.textAlign='left'; ctx.fillStyle='#8E8E93'; ctx.font='600 11px "Microsoft YaHei", sans-serif'; ctx.fillText('日落', x+34, y+20);
+    ctx.fillStyle=topC; ctx.font='600 13.5px "SFProRound", sans-serif'; ctx.fillText('17:34', x+60, y+20);
+
+    roundRectPath(ctx, x+w-92, y+11, 74, 18, 9); ctx.fillStyle=accent+'24'; ctx.fill();
+    ctx.textAlign='center'; ctx.fillStyle=accent; ctx.font='700 10.5px "Microsoft YaHei", sans-serif'; ctx.fillText('还有 2时14分', x+w-55, y+20);
+
+    // Sinusoidal daylight curve
+    const gx0 = x + 20, gx1 = x + w - 20, gw = gx1 - gx0;
+    const hy = y + 66;
+    const sunPt = (t) => {
+      // Smooth sine wave crossing horizon at t=0.14 and t=0.86
+      const yOff = Math.sin(((t - 0.14) / 0.72) * Math.PI);
+      return { px: gx0 + t * gw, py: hy - yOff * 28 };
+    };
+
+    // Above-horizon warm atmospheric fill
+    ctx.save();
+    ctx.beginPath(); ctx.rect(gx0, y + 30, gw, hy - (y + 30)); ctx.clip();
+    ctx.beginPath(); ctx.moveTo(gx0, hy);
+    for (let i = 0; i <= 60; i++) { const p = sunPt(i / 60); ctx.lineTo(p.px, p.py); }
+    ctx.lineTo(gx1, hy); ctx.closePath();
+    const dayG = ctx.createLinearGradient(0, y + 36, 0, hy);
+    dayG.addColorStop(0, 'rgba(255,176,48,0.34)'); dayG.addColorStop(1, 'rgba(255,140,20,0.02)');
+    ctx.fillStyle = dayG; ctx.fill();
+    ctx.restore();
+
+    // Below-horizon twilight fill
+    ctx.save();
+    ctx.beginPath(); ctx.rect(gx0, hy, gw, 20); ctx.clip();
+    ctx.beginPath(); ctx.moveTo(gx0, hy);
+    for (let i = 0; i <= 60; i++) { const p = sunPt(i / 60); ctx.lineTo(p.px, p.py); }
+    ctx.lineTo(gx1, hy); ctx.closePath();
+    ctx.fillStyle = 'rgba(68,104,210,0.22)'; ctx.fill();
+    ctx.restore();
+
+    // Dashed horizon
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.0;
+    drawDashedLine(ctx, gx0, hy, gx1, hy, 3, 3);
+
+    // Night tails + Daytime gradient arc stroke
+    ctx.lineCap = 'round';
+    [[0, 0.14], [0.86, 1.0]].forEach(([t0, t1]) => {
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) {
+        const p = sunPt(t0 + (t1 - t0) * (i / 14));
+        if (i === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+      }
+      ctx.strokeStyle = 'rgba(110,138,210,0.48)'; ctx.lineWidth = 1.5; ctx.stroke();
+    });
+
+    const arcG = ctx.createLinearGradient(gx0 + gw * 0.14, 0, gx0 + gw * 0.86, 0);
+    arcG.addColorStop(0, '#FF9F0A'); arcG.addColorStop(0.5, '#FFD60A'); arcG.addColorStop(1, '#FF6B1A');
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const p = sunPt(0.14 + 0.72 * (i / 40));
+      if (i === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+    }
+    ctx.strokeStyle = arcG; ctx.lineWidth = 2.2; ctx.stroke();
+
+    // Horizon crossing markers
+    [0.14, 0.86].forEach(t => {
+      const p = sunPt(t);
+      ctx.beginPath(); ctx.arc(p.px, hy, 2.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
+    });
+
+    // Optical 3-layer glowing Sun Orb
+    const orb = sunPt(0.66);
+    ctx.beginPath(); ctx.arc(orb.px, orb.py, 10, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,180,50,0.26)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(orb.px, orb.py, 6.0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,214,10,0.68)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(orb.px, orb.py, 3.4, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+
+    ctx.textAlign='left'; ctx.fillStyle='rgba(255,255,255,0.54)'; ctx.font='500 10px "SFProRound", sans-serif'; ctx.fillText('↑ 06:51', gx0, y+90);
+    ctx.textAlign='right'; ctx.fillText('↓ 17:34', gx1, y+90);
+  } else if (id === 'calendar') {
+    roundRectPath(ctx, x+18, y+20, 3.5, 66, 1.75); ctx.fillStyle=accent; ctx.fill();
+    ctx.textAlign='left'; ctx.fillStyle=accent; ctx.font='700 11.5px "SFProRound", sans-serif'; ctx.fillText('14:30 - 15:30', x+31, y+26);
+    roundRectPath(ctx, x+w-76, y+17, 58, 18, 9); ctx.fillStyle='rgba(255,59,48,0.22)'; ctx.fill();
+    ctx.textAlign='center'; ctx.fillStyle='#FF453A'; ctx.font='700 10px "Microsoft YaHei", sans-serif'; ctx.fillText('15分钟后', x+w-47, y+26.5);
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='700 17.5px "Microsoft YaHei", sans-serif'; ctx.fillText('项目视觉终审会', x+31, y+53);
+    ctx.fillStyle=sec; ctx.font='11.5px "Microsoft YaHei", sans-serif'; ctx.fillText('3F 玻璃会议室 · 准时参会', x+31, y+79);
+  } else if (id === 'todo') {
+    ctx.beginPath(); ctx.arc(x+26, y+34, 7.2, 0, Math.PI*2); ctx.strokeStyle=accent; ctx.lineWidth=1.8; ctx.stroke();
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='600 13.5px "Microsoft YaHei", sans-serif'; ctx.fillText('申请 vivo 开放平台交互权限', x+42, y+34);
+    ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=0.7;
+    ctx.beginPath(); ctx.moveTo(x+42, y+53); ctx.lineTo(x+w-18, y+53); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x+26, y+72, 7.2, 0, Math.PI*2); ctx.fillStyle='#30D158'; ctx.fill();
+    ctx.strokeStyle='#0A0A0D'; ctx.lineWidth=1.8; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath(); ctx.moveTo(x+22.8, y+72.2); ctx.lineTo(x+25.2, y+74.6); ctx.lineTo(x+29.5, y+69.8); ctx.stroke();
+    ctx.fillStyle=sec; ctx.font='12.5px "Microsoft YaHei", sans-serif'; ctx.fillText('完成饮食日记最新构建验证', x+42, y+72);
+  } else if (id === 'countdown') {
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='700 15.5px "Microsoft YaHei", sans-serif'; ctx.fillText(sc.countdownTitle || '距离春节假期', x+18, y+27);
+    ctx.textAlign='right'; ctx.fillStyle=accent; ctx.font='700 20px "SFProRound", sans-serif'; ctx.fillText('38 天', x+w-18, y+27);
+    const bw = w - 36;
+    roundRectPath(ctx, x+18, y+54, bw, 5.5, 2.75); ctx.fillStyle='rgba(255,255,255,0.12)'; ctx.fill();
+    roundRectPath(ctx, x+18, y+54, bw*0.92, 5.5, 2.75); ctx.fillStyle=accent; ctx.fill();
+    ctx.beginPath(); ctx.arc(x+18+bw*0.92, y+56.75, 4.0, 0, Math.PI*2); ctx.fillStyle='#FFFFFF'; ctx.fill();
+    ctx.textAlign='left'; ctx.fillStyle=sec; ctx.font='11px "Microsoft YaHei", sans-serif'; ctx.fillText('2026 已过 92% · 剩 27 天', x+18, y+81);
+  } else if (id === 'pomodoro') {
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='600 30px "SFProRound", sans-serif'; ctx.fillText('24:18', x+20, y+35);
+    ctx.fillStyle=accent; ctx.font='600 11.5px "Microsoft YaHei", sans-serif'; ctx.fillText('深度专注中 · 第 2 轮', x+20, y+68);
+    roundRectPath(ctx, x+20, y+84, w-126, 3.5, 1.75); ctx.fillStyle='rgba(255,255,255,0.12)'; ctx.fill();
+    roundRectPath(ctx, x+20, y+84, (w-126)*0.72, 3.5, 1.75); ctx.fillStyle=accent; ctx.fill();
+    roundRectPath(ctx, x+w-88, y+29, 70, 46, 15); ctx.fillStyle='rgba(255,255,255,0.10)'; ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.18)'; ctx.lineWidth=0.9; ctx.stroke();
+    ctx.fillStyle=topC;
+    ctx.fillRect(x+w-57, y+41, 2.8, 9); ctx.fillRect(x+w-51.5, y+41, 2.8, 9);
+    ctx.textAlign='center'; ctx.fillStyle=sec; ctx.font='600 10.5px "Microsoft YaHei", sans-serif'; ctx.fillText('暂停', x+w-53, y+63);
+  } else if (id === 'market') {
+    ctx.textAlign='left'; ctx.fillStyle=sec; ctx.font='11px "Microsoft YaHei", sans-serif'; ctx.fillText('现货黄金 AU9999', x+18, y+22);
+    ctx.fillStyle=topC; ctx.font='600 22px "SFProRound", sans-serif'; ctx.fillText('618.4', x+18, y+49);
+    roundRectPath(ctx, x+18, y+69, 54, 18, 9); ctx.fillStyle='rgba(48,209,88,0.18)'; ctx.fill();
+    ctx.textAlign='center'; ctx.fillStyle='#30D158'; ctx.font='700 11px "SFProRound", sans-serif'; ctx.fillText('+1.28%', x+45, y+78.5);
+    const pts=[0.22,0.38,0.31,0.52,0.46,0.74,0.68,0.90];
+    ctx.strokeStyle='rgba(255,255,255,0.12)'; ctx.lineWidth=0.8;
+    drawDashedLine(ctx, x+134, y+70, x+w-18, y+70, 2, 3);
+    ctx.beginPath();
+    let lastX=0, lastY=0;
+    const area = new Path2D();
+    pts.forEach((p,i)=>{
+      const px=x+134+i*((w-152)/(pts.length-1)), py=y+84-p*54;
+      lastX=px; lastY=py;
+      if (i===0) { ctx.moveTo(px,py); area.moveTo(px, y+86); area.lineTo(px, py); }
+      else { ctx.lineTo(px,py); area.lineTo(px,py); }
+    });
+    area.lineTo(lastX, y+86); area.closePath();
+    const ag = ctx.createLinearGradient(0, y+28, 0, y+86);
+    ag.addColorStop(0, 'rgba(48,209,88,0.28)'); ag.addColorStop(1, 'rgba(48,209,88,0.0)');
+    ctx.fillStyle=ag; ctx.fill(area);
+    ctx.strokeStyle='#30D158'; ctx.lineWidth=2.2; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(lastX, lastY, 4.5, 0, Math.PI*2); ctx.fillStyle='rgba(48,209,88,0.35)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(lastX, lastY, 2.4, 0, Math.PI*2); ctx.fillStyle='#FFFFFF'; ctx.fill();
+  } else if (id === 'world_clock') {
+    [['纽约','08:37','-13h',true],['伦敦','13:37','-8h',true],['东京','22:37','+1h',false]].forEach(([c,t,d,day],i)=>{
+      const cx = x+48+i*((w-96)/2); ctx.textAlign='center';
+      ctx.beginPath(); ctx.arc(cx-18, y+24, 2.5, 0, Math.PI*2); ctx.fillStyle=day?'#FFD60A':'#64D2FF'; ctx.fill();
+      ctx.fillStyle=sec; ctx.font='12px "Microsoft YaHei", sans-serif'; ctx.fillText(c, cx+4, y+24);
+      ctx.fillStyle=topC; ctx.font='600 18.5px "SFProRound", sans-serif'; ctx.fillText(t, cx, y+53);
+      ctx.fillStyle=accent; ctx.font='600 11px "SFProRound", sans-serif'; ctx.fillText(d, cx, y+79);
+      if (i < 2) {
+        const dx = cx + (w-96)/4;
+        ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=0.9;
+        ctx.beginPath(); ctx.moveTo(dx, y+20); ctx.lineTo(dx, y+84); ctx.stroke();
+      }
+    });
+  } else if (id === 'live') {
+    // Vector airplane glyph
+    ctx.save();
+    ctx.fillStyle='#FF9F0A'; ctx.translate(x+24, y+22);
+    ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(1,-1.5); ctx.lineTo(-2,-6); ctx.lineTo(-4,-6); ctx.lineTo(-2,-1.5);
+    ctx.lineTo(-5.5,-1); ctx.lineTo(-7,-3); ctx.lineTo(-8,-3); ctx.lineTo(-7,0); ctx.lineTo(-8,3); ctx.lineTo(-7,3);
+    ctx.lineTo(-5.5,1); ctx.lineTo(-2,1.5); ctx.lineTo(-4,6); ctx.lineTo(-2,6); ctx.lineTo(1,1.5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.textAlign='left'; ctx.fillStyle='#FF9F0A'; ctx.font='700 11.5px "Microsoft YaHei", sans-serif'; ctx.fillText('CA1832 · 登机中', x+35, y+22);
+    roundRectPath(ctx, x+w-62, y+13, 44, 18, 9); ctx.fillStyle='rgba(48,209,88,0.18)'; ctx.fill();
+    ctx.textAlign='center'; ctx.fillStyle='#30D158'; ctx.font='700 10.5px "Microsoft YaHei", sans-serif'; ctx.fillText('准点', x+w-40, y+22.5);
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='700 19.5px "Microsoft YaHei", sans-serif'; ctx.fillText('B12 登机口', x+18, y+54);
+    ctx.fillStyle=sec; ctx.font='12px "Microsoft YaHei", sans-serif'; ctx.fillText('19:40 起飞 · T2 航站楼', x+18, y+82);
+  } else if (id === 'quote') {
+    ctx.textAlign='left'; ctx.fillStyle=accent+'55'; ctx.font='700 22px Georgia, serif'; ctx.fillText('“', x+16, y+24);
+    ctx.fillStyle=topC; ctx.font='600 17px "SFProRound", sans-serif'; ctx.fillText(sc.customText || 'Less, but better.', x+24, y+41);
+    ctx.fillStyle=sec; ctx.font='12px "SFProRound", sans-serif'; ctx.fillText('— Dieter Rams', x+24, y+72);
+    for(let i=0;i<3;i++){ ctx.beginPath(); ctx.arc(x+w-42+i*10, y+82, 2.4, 0, Math.PI*2); ctx.fillStyle=i===0?accent:'rgba(255,255,255,0.28)'; ctx.fill(); }
+  } else {
+    ctx.textAlign='left'; ctx.fillStyle=topC; ctx.font='700 21px "Microsoft YaHei", sans-serif'; ctx.fillText('十月廿六', x+18, y+38);
+    ctx.fillStyle=sec; ctx.font='11.5px "Microsoft YaHei", sans-serif'; ctx.fillText('丙午年 · 己亥月 · 周五', x+18, y+72);
+    roundRectPath(ctx, x+w-82, y+28, 64, 50, 14); ctx.fillStyle=accent+'22'; ctx.fill();
+    ctx.strokeStyle=accent+'55'; ctx.lineWidth=1; ctx.stroke();
+    ctx.textAlign='center'; ctx.fillStyle=accent; ctx.font='700 13px "Microsoft YaHei", sans-serif'; ctx.fillText('大雪', x+w-50, y+45);
+    ctx.fillStyle=sec; ctx.font='10.5px "Microsoft YaHei", sans-serif'; ctx.fillText('3天后', x+w-50, y+64);
+  }
+}
+
+function drawOneRing(ctx, cx, cy, type, sc, accent, sec, topC, isMulti, isNight, glassTint) {
+  if (sc.cardSurface === 'glass') {
+    ctx.beginPath(); ctx.arc(cx, cy, 45, 0, Math.PI*2); ctx.fillStyle='rgba(22,22,26,0.72)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, 45, 0, Math.PI*2); ctx.fillStyle=glassTint; ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, 44.5, 0, Math.PI*2); ctx.clip();
+    const sh = ctx.createRadialGradient(cx, cy-34, 2, cx, cy-18, 48);
+    sh.addColorStop(0,'rgba(255,255,255,0.09)'); sh.addColorStop(1,'transparent');
+    ctx.fillStyle=sh; ctx.fillRect(cx-45, cy-45, 90, 90); ctx.restore();
+    const rim = ctx.createLinearGradient(0, cy-45, 0, cy+45);
+    rim.addColorStop(0,'rgba(255,255,255,0.22)'); rim.addColorStop(0.5,'rgba(255,255,255,0.06)'); rim.addColorStop(1,'rgba(255,255,255,0.10)');
+    ctx.beginPath(); ctx.arc(cx, cy, 44.5, 0, Math.PI*2); ctx.lineWidth=0.9; ctx.strokeStyle=rim; ctx.stroke();
+  }
+
+  if (type === 'activity') {
+    const cols = isMulti ? ['#FA114F','#92E82A','#00D4FF'] : [accent, accent, accent];
+    [[37.5,0.74],[29.0,0.86],[20.5,0.68]].forEach(([r,p],k) => {
+      ctx.strokeStyle=cols[k]+'30'; ctx.lineWidth=5.6; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke();
+      ctx.strokeStyle=cols[k]; ctx.lineCap='round'; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI/2, -Math.PI/2+Math.PI*2*p); ctx.stroke();
+    });
+    return;
+  }
+  if (type === 'calendar') {
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle=isMulti?'#FF3B30':accent; ctx.font='700 12px "Microsoft YaHei", sans-serif'; ctx.fillText('周五', cx, cy-18);
+    ctx.fillStyle=topC; ctx.font='600 31px "SFProRound", sans-serif'; ctx.fillText('4', cx, cy+10);
+    return;
+  }
+  if (type === 'moon') {
+    ctx.beginPath(); ctx.arc(cx, cy-7, 17.5, 0, Math.PI*2); ctx.fillStyle='#24242C'; ctx.fill();
+    ctx.fillStyle=isNight?'#FF3B30':'#EFECE2';
+    ctx.beginPath(); ctx.arc(cx, cy-7, 16.5, -Math.PI/2, Math.PI/2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, cy-7, 6.2, 16.5, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,0.12)';
+    ctx.beginPath(); ctx.arc(cx+5, cy-12, 2.5, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx+8, cy-3, 1.8, 0, Math.PI*2); ctx.fill();
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=sec; ctx.font='600 11px "Microsoft YaHei", sans-serif';
+    ctx.fillText('盈凸月', cx, cy+26);
+    return;
+  }
+
+  const r = 39, startA = 135*Math.PI/180, spanA = 270*Math.PI/180;
+  if ((type === 'weather' || type === 'aqi') && isMulti) {
+    const stops = type === 'weather' ? THERMAL_STOPS : AQI_STOPS, segs = 24;
+    ctx.lineWidth=5.2; ctx.lineCap='round';
+    for (let i=0; i<segs; i++) {
+      const t = i/(segs-1), pos = t*(stops.length-1), idx = Math.min(stops.length-2, Math.floor(pos)), f = pos-idx;
+      const c0=stops[idx], c1=stops[idx+1];
+      ctx.strokeStyle=`rgb(${Math.round(c0[0]+(c1[0]-c0[0])*f)},${Math.round(c0[1]+(c1[1]-c0[1])*f)},${Math.round(c0[2]+(c1[2]-c0[2])*f)})`;
+      ctx.beginPath(); ctx.arc(cx, cy, r, startA+spanA*(i/segs), startA+spanA*((i+1.06)/segs)); ctx.stroke();
+    }
+    const dotA = startA + spanA * (type==='weather' ? 0.64 : 0.24);
+    ctx.beginPath(); ctx.arc(cx+Math.cos(dotA)*r, cy+Math.sin(dotA)*r, 5.0, 0, Math.PI*2); ctx.fillStyle='#000'; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx+Math.cos(dotA)*r, cy+Math.sin(dotA)*r, 3.1, 0, Math.PI*2); ctx.fillStyle='#fff'; ctx.fill();
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle=topC; ctx.font='500 24.5px "SFProRound", sans-serif'; ctx.fillText(type==='weather'?'20':'38', cx, cy-2);
+    ctx.fillStyle=type==='weather'?'#FFD60A':'#30D158'; ctx.font='700 11px "SFProRound", sans-serif'; ctx.fillText(type==='weather'?'13  22':'AQI', cx, cy+31);
+    return;
+  }
+
+  const ringMeta = RINGS.find(item => item.id === type) || RINGS[0];
+  const col = !isMulti ? accent : ringMeta.color;
+  const pctMap = { battery:0.93, heart:0.48, diet:0.69, weather:0.64, aqi:0.24, steps:0.97, calories:0.64, exercise:0.80, stand:0.67, uv:0.44 };
+  const valMap = { battery:'93', heart:'61', diet:'69%', weather:'20', aqi:'38', steps:'7.8k', calories:'286', exercise:'24', stand:'8', uv:'2' };
+  const lblMap = { weather:'13  22', aqi:'AQI', steps:'步数', calories:'千卡', exercise:'分钟', stand:'小时', uv:'UV' };
+
+  const pct = pctMap[type] ?? 0.72;
+  ctx.lineWidth=5.2; ctx.lineCap='round';
+  ctx.strokeStyle='rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.arc(cx, cy, r, startA, startA+spanA); ctx.stroke();
+  ctx.strokeStyle=col; ctx.beginPath(); ctx.arc(cx, cy, r, startA, startA+spanA*pct); ctx.stroke();
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle=topC; ctx.font='500 23.5px "SFProRound", sans-serif'; ctx.fillText(valMap[type] || '420', cx, cy-2);
+
+  if (type==='battery') {
+    const by=cy+31; ctx.fillStyle=col; ctx.beginPath();
+    ctx.moveTo(cx+1.5,by-6.5); ctx.lineTo(cx-4.2,by+0.5); ctx.lineTo(cx+0.2,by+0.5); ctx.lineTo(cx-1.5,by+6.5);
+    ctx.lineTo(cx+4.2,by-0.5); ctx.lineTo(cx-0.2,by-0.5); ctx.closePath(); ctx.fill();
+  } else if (type==='heart') {
+    drawVectorHeart(ctx, cx, cy+31, 10, col);
+  } else if (type==='diet') {
+    const fy=cy+31; ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(cx,fy-6.5);
+    ctx.quadraticCurveTo(cx+5.5,fy-1,cx+3.8,fy+4.2); ctx.quadraticCurveTo(cx,fy+7,cx-3.8,fy+4.2);
+    ctx.quadraticCurveTo(cx-5.5,fy-1,cx,fy-6.5); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.fillStyle=col; ctx.font='700 11px "Microsoft YaHei", sans-serif';
+    ctx.fillText(lblMap[type] || ringMeta.name, cx, cy+31);
+  }
+}
+
+function drawBottomRings(ctx, sc, cy, xL, xR, accent, sec, topC, isMulti, isNight, glassTint) {
+  [xL, 195, xR].forEach((cx, idx) => {
+    const type = (sc.rings && sc.rings[idx]) || 'battery';
+    drawOneRing(ctx, cx, cy, type, sc, accent, sec, topC, isMulti, isNight, glassTint);
+  });
+}
+
+let cfg = {
+  presetId:'ultra_orange', layout:'modular_card', bezel:'v2a', themeId:'white',
+  colorMode:'multi', cardSurface:'glass', nightMode:'auto',
+  leftRuler:'aqi', rightRuler:'uv',
+  middleCards:['diet','weather_5h','sun_arc','hr_chart','quote'],
+  rings:['weather','battery','heart'],
+  customText:'Less, but better.', countdownTitle:'距离春节假期',
+};
+let lastModularLayout = 'modular_card';
+let currentTabId = 'layout';
+let stackIdx = 0;
+let liveBanner = null;
+
+function getVisibleTabs(sc) {
+  return supportsMiddleCards(sc)
+    ? [
+        { id:'layout', icon:'◉', label:'版式预设' },
+        { id:'appearance', icon:'◐', label:'外观刻度' },
+        { id:'components', icon:'▤', label:'中间组件' },
+        { id:'rings', icon:'◎', label:'底部三环' },
+        { id:'link', icon:'⚡', label:'联动设置' },
+      ]
+    : [
+        { id:'layout', icon:'◉', label:'版式预设' },
+        { id:'appearance', icon:'◐', label:'外观刻度' },
+        { id:'rings', icon:'◎', label:'底部三环' },
+        { id:'link', icon:'⚡', label:'联动设置' },
+      ];
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function buildPhoneTabHtml(sc, tabId, activeCardIdx) {
+  const isMode2 = supportsMiddleCards(sc);
+  const modeKey = isMode2 ? 'clockCardRings' : 'clockRings';
+  const modePresets = PRESETS.filter(p => p.mode === modeKey);
+
+  if (tabId === 'layout') {
+    return `
+      <div class="sec-h">表盘结构模式（二选一）</div>
+      <div class="sec-s">先确定表盘是否包含中间组件，再配置对应元素</div>
+      <div class="grid2">
+        <div class="mode-card ${!isMode2 ? 'active' : ''}" onclick="switchDisplayMode('clockRings')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+            <div class="mode-icon">
+              <div class="mode-bar-t"></div>
+              <div class="mode-dots"><span></span><span></span><span></span></div>
+            </div>
+            ${!isMode2 ? '<span style="color:#FF6B1A;font-size:13px;">✓</span>' : ''}
+          </div>
+          <div class="pname">时钟 + 三环</div>
+          <div class="psub">大号瘦高时钟 + 底部三环<br>不开放中间组件选择</div>
+        </div>
+        <div class="mode-card ${isMode2 ? 'active' : ''}" onclick="switchDisplayMode('clockCardRings')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+            <div class="mode-icon">
+              <div class="mode-bar-t sm"></div>
+              <div class="mode-bar-m"></div>
+              <div class="mode-dots"><span></span><span></span><span></span></div>
+            </div>
+            ${isMode2 ? '<span style="color:#FF6B1A;font-size:13px;">✓</span>' : ''}
+          </div>
+          <div class="pname">时钟 + 组件 + 三环</div>
+          <div class="psub">顶部时钟 + 16款中间组件<br>+ 底部三环全开放</div>
+        </div>
+      </div>
+      ${!isMode2 ? `
+        <div class="info-banner">当前为「时钟 + 三环」极简结构，已自动关闭「中间组件」入口与即时活动上岛，仅保留外观刻度与底部三环配置。</div>
+      ` : `
+        <div class="sec-h">时钟与背景风格</div>
+        <div class="sec-s">仅影响「时钟 + 组件 + 三环」模式的顶部时钟与背景</div>
+        <div class="chips">${MODULAR_STYLES.map(([k,v])=>`<div class="chip ${sc.layout===k?'active':''}" onclick="setCfg('layout','${k}')">${v}</div>`).join('')}</div>
+      `}
+      <div class="sec-h">精选预设 · ${isMode2 ? '时钟 + 组件 + 三环' : '时钟 + 三环'} (${modePresets.length}款)</div>
+      <div class="grid2">${modePresets.map(p => `
+        <div class="preset-card ${sc.presetId===p.id?'active':''}" onclick="applyPreset('${p.id}')">
+          <span class="dot" style="background:${PALETTES[p.themeId].accent}"></span>
+          <div class="pname">${p.name}</div>
+          <div class="psub">${p.sub}</div>
+        </div>`).join('')}</div>`;
+  }
+
+  if (tabId === 'appearance') {
+    const forcedNight = isNightForced(sc);
+    const multiAllowed = canToggleMultiColor(sc);
+    const effMulti = effectiveColorMode(sc) === 'multi';
+    const pal = PALETTES[sc.themeId] || PALETTES.white;
+    const multiSub = forcedNight
+      ? '夜间红光模式下已锁定为单色红光'
+      : (!pal.multi ? `当前单色色盘「${pal.name}」仅支持单色圆环` : '温感渐变 / 心率粉 / 电量蓝各自独立配色');
+
+    return `
+      <div class="sec-h">边框与表圈刻度</div>
+      <div class="chips">${[
+        ['v2a','V2-A · 76格三阶橙尺'],['v2b','V2-B · 金属钛尺 + 发光胶囊'],
+        ['seconds','120格方形跑道 + 60秒微粒'],['compass','Wayfinder 方形罗盘'],['none','无外圈极简']
+      ].map(([k,v])=>`<div class="chip ${sc.bezel===k?'active':''}" onclick="setCfg('bezel','${k}')">${v}</div>`).join('')}</div>
+
+      ${hasSideRulers(sc) ? `
+        <div class="sec-h">左右侧边刻度数据源</div>
+        <div class="sec-s">仅 V2-A / V2-B 侧边标尺表圈生效</div>
+        <div class="row-card">
+          <span>左：${getRulerMeta(sc.leftRuler).label}</span>
+          <button class="btn-sm" onclick="cycleRuler('leftRuler')">切换左标尺</button>
+        </div>
+        <div class="row-card">
+          <span>右：${getRulerMeta(sc.rightRuler).label}</span>
+          <button class="btn-sm" onclick="cycleRuler('rightRuler')">切换右标尺</button>
+        </div>
+      ` : ''}
+
+      <div class="sec-h">夜间战术红模式</div>
+      <div class="row-card">
+        <span>红光护眼 (${sc.nightMode})</span>
+        <button class="btn-sm" onclick="toggleNight()">切换模式</button>
+      </div>
+
+      <div class="sec-h">表盘主色盘</div>
+      <div class="sec-s">${forcedNight ? '夜间红光模式已接管全盘配色，关闭后可切换主色盘' : '点击切换数字、刻度与气泡高光色系'}</div>
+      <div class="chips" style="${forcedNight ? 'opacity:0.42;pointer-events:none;' : ''}">${Object.entries(PALETTES).map(([k,v])=>`
+        <div class="chip ${sc.themeId===k?'active':''}" onclick="setTheme('${k}')">● ${v.name}</div>`).join('')}</div>
+
+      <div class="sec-h">气泡材质与圆环着色</div>
+      <div class="row-card">
+        <div><div style="font-size:12.5px;font-weight:700">透明液态玻璃气泡</div><div style="font-size:10.5px;color:#8e8e93">${isMode2 ? '中间组件与底部三环半透弧面高光' : '底部三环半透弧面高光'}</div></div>
+        <button class="btn-sm" onclick="toggleSurface()">${sc.cardSurface==='glass'?'开启':'关闭'}</button>
+      </div>
+      <div class="row-card ${!multiAllowed ? 'disabled' : ''}">
+        <div><div style="font-size:12.5px;font-weight:700">圆环多彩语义着色</div><div style="font-size:10.5px;color:#8e8e93">${multiSub}</div></div>
+        <button class="btn-sm ${!multiAllowed ? 'locked' : ''}" onclick="${multiAllowed ? 'toggleColorMode()' : ''}">${effMulti ? '多彩' : '单色'}</button>
+      </div>`;
+  }
+
+  if (tabId === 'components') {
+    const selected = sc.middleCards || [];
+    const curIdx = selected.length ? (activeCardIdx % selected.length) : 0;
+    const hasQuote = selected.includes('quote');
+    const hasCd = selected.includes('countdown');
+    return `
+      <div class="sec-h">智能叠放堆栈 (${selected.length}/6)</div>
+      <div class="sec-s">点击队列标签立即在上方表盘预览；手表轻点中卡轮播</div>
+      <div class="chips">${selected.map((id, i) => {
+        const meta = CARDS.find(c => c.id === id) || CARDS[0];
+        return `<div class="chip ${i===curIdx?'active':''}" onclick="previewStackAt(${i})">${i+1}. ${meta.title}</div>`;
+      }).join('')}</div>
+      <div class="sec-h">全部 16 款中间组件库</div>
+      ${CARDS.map(c => {
+        const on = selected.includes(c.id);
+        return `<div class="row-card">
+          <div onclick="previewOrAddCard('${c.id}')" style="cursor:pointer;flex:1;">
+            <div style="font-size:12.5px;font-weight:700">${c.title}</div>
+            <div style="font-size:10.5px;color:#8e8e93">${c.sub}</div>
+          </div>
+          <button class="btn-sm" style="background:${on?'#FF6B1A':'#2c2c34'};color:${on?'#000':'#fff'}" onclick="toggleCard('${c.id}')">${on?'已添加':'+加入'}</button>
+        </div>`;
+      }).join('')}
+      ${(hasQuote || hasCd) ? `
+        <div class="sec-h">已选组件自定义参数</div>
+        ${hasQuote ? `<div class="row-card"><span>个人座右铭</span><code style="color:#FF9F0A;font-size:11px;">${sc.customText || 'Less, but better.'}</code></div>` : ''}
+        ${hasCd ? `<div class="row-card"><span>倒计时事件</span><code style="color:#FF9F0A;font-size:11px;">${sc.countdownTitle || '距离春节假期'}</code></div>` : ''}
+      ` : ''}`;
+  }
+
+  if (tabId === 'rings') {
+    return `<div class="sec-h">底部 3 槽图形圆环微件</div>
+      <div class="sec-s">两种结构模式均支持自由搭配 13 款图形圆环微件</div>
+      ${[0,1,2].map(slot=>`<div class="sec-s" style="margin-top:8px;color:#fff;font-weight:700;">槽位 ${slot+1}（${['左','中','右'][slot]}）</div>
+        <div class="chips">${RINGS.map(r=>`<div class="chip ${sc.rings[slot]===r.id?'active':''}" onclick="setRing(${slot},'${r.id}')">${r.name}</div>`).join('')}</div>`).join('')}`;
+  }
+
+  return `
+    <div class="sec-h">实时即时活动测试台 (Live Activity)</div>
+    ${isMode2 ? `
+      <div class="row-card"><div><div style="font-size:13px;font-weight:700">美团骑手到达提醒</div><div style="font-size:11px;color:#8e8e93">优先接管中间卡槽</div></div>
+      <button class="btn-sm" onclick="triggerLive()">上表盘</button></div>
+      <div class="row-card"><div><div style="font-size:13px;font-weight:700">清除即时活动</div><div style="font-size:11px;color:#8e8e93">恢复默认卡片叠放</div></div>
+      <button class="btn-sm" style="background:#2c2c34;color:#fff" onclick="clearLive()">撤回</button></div>
+    ` : `
+      <div class="info-banner" style="border-color:#3a2c18;">
+        <div style="color:#FF9F0A;font-weight:700;margin-bottom:4px;">🔒 当前为「时钟 + 三环」模式</div>
+        此结构不包含中间组件槽位，因此即时活动上岛暂不可用。切换至「时钟 + 组件 + 三环」模式后即可使用。
+      </div>
+    `}
+    <div class="sec-h">后台唤醒与跨 App 权限状态</div>
+    <div class="row-card"><span>系统通知使用权</span><span style="color:#30D158;font-size:11px;">已就绪</span></div>
+    <div class="row-card"><span>日历前 15 分钟强提醒</span><span style="color:#30D158;font-size:11px;">已就绪</span></div>
+    <div class="row-card"><span>饮食日记跨 App 数据桥</span><span style="color:#30D158;font-size:11px;">已就绪</span></div>`;
+}
+
+function renderTab() {
+  const tabs = getVisibleTabs(cfg);
+  if (!tabs.some(t => t.id === currentTabId)) currentTabId = 'layout';
+
+  const nav = document.getElementById('navBar');
+  nav.style.gridTemplateColumns = `repeat(${tabs.length}, 1fr)`;
+  nav.innerHTML = tabs.map(t => `
+    <div class="nav-item ${t.id===currentTabId?'active':''}" onclick="selectTab('${t.id}')">
+      <span>${t.icon}</span><span>${t.label}</span>
+    </div>`).join('');
+
+  document.getElementById('tabBody').innerHTML = buildPhoneTabHtml(cfg, currentTabId, stackIdx);
+
+  const stagePill = document.getElementById('stagePill');
+  if (!supportsMiddleCards(cfg)) {
+    stagePill.textContent = '时钟 + 三环 · 极简巨字模式（无中间组件）';
+  } else if (liveBanner) {
+    stagePill.textContent = '即时活动预览中 · 前往「联动设置」可撤回';
+  } else {
+    const cards = cfg.middleCards.length ? cfg.middleCards : ['diet'];
+    const idx = stackIdx % cards.length;
+    const meta = CARDS.find(c => c.id === cards[idx]) || CARDS[0];
+    stagePill.textContent = `轻点表盘切换中卡预览 · ${meta.title} (${idx+1}/${cards.length})`;
+  }
+
+  renderWatchToCanvas(document.getElementById('watchCv'), cfg, stackIdx, supportsMiddleCards(cfg) ? liveBanner : null);
+  const pal = PALETTES[cfg.themeId] || PALETTES.white;
+  document.getElementById('applyBtn').style.background = isNightForced(cfg) ? '#FF3B30' : pal.accent;
+  document.getElementById('modeOut').textContent = supportsMiddleCards(cfg) ? 'clockCardRings' : 'clockRings';
+  document.getElementById('jsonOut').textContent = JSON.stringify({
+    ...cfg,
+    colorMode: effectiveColorMode(cfg),
+    bottomSlot: 'rings_3',
+  }, null, 2);
+}
+
+window.selectTab = (id) => { currentTabId = id; renderTab(); };
+window.switchDisplayMode = (mode) => {
+  if (mode === 'clockRings') {
+    if (supportsMiddleCards(cfg)) lastModularLayout = cfg.layout;
+    liveBanner = null; stackIdx = 0;
+    cfg = { ...cfg, presetId:'custom', layout:'ultra_tall' };
+    if (currentTabId === 'components') currentTabId = 'layout';
+  } else {
+    stackIdx = 0;
+    cfg = { ...cfg, presetId:'custom', layout: lastModularLayout || 'modular_card' };
+  }
+  renderTab();
+};
+window.applyPreset = (id) => {
+  const p = PRESETS.find(x => x.id === id); if (!p) return;
+  if (p.mode === 'clockCardRings') lastModularLayout = p.layout;
+  else liveBanner = null;
+  const pal = PALETTES[p.themeId] || PALETTES.white;
+  cfg = {
+    ...cfg, presetId:p.id, layout:p.layout, bezel:p.bezel, themeId:p.themeId,
+    colorMode: pal.multi ? p.colorMode : 'mono',
+    cardSurface:p.cardSurface, nightMode:p.nightMode,
+    middleCards: p.mode === 'clockCardRings' ? [...p.cards] : cfg.middleCards,
+    rings:[...p.rings],
+  };
+  stackIdx = 0; renderTab(); toast('已切换预设：' + p.name);
+};
+window.setCfg = (k, v) => { cfg = { ...cfg, presetId:'custom', [k]:v }; if (k==='layout' && v!=='ultra_tall') lastModularLayout=v; renderTab(); };
+window.setTheme = (id) => {
+  const pal = PALETTES[id] || PALETTES.white;
+  cfg = { ...cfg, presetId:'custom', themeId:id, colorMode: pal.multi ? cfg.colorMode : 'mono' };
+  renderTab();
+};
+window.toggleSurface = () => { cfg = { ...cfg, presetId:'custom', cardSurface: cfg.cardSurface === 'glass' ? 'solid' : 'glass' }; renderTab(); };
+window.toggleNight = () => { const o = ['auto','on','off']; cfg = { ...cfg, presetId:'custom', nightMode: o[(o.indexOf(cfg.nightMode)+1)%3] }; renderTab(); };
+window.toggleColorMode = () => { if (!canToggleMultiColor(cfg)) return; cfg = { ...cfg, presetId:'custom', colorMode: cfg.colorMode === 'multi' ? 'mono' : 'multi' }; renderTab(); };
+window.cycleRuler = (key) => {
+  const idx = RULER_METRICS.findIndex(m => m.id === cfg[key]);
+  const next = RULER_METRICS[(idx + 1) % RULER_METRICS.length].id;
+  cfg = { ...cfg, presetId:'custom', [key]: next }; renderTab();
+};
+window.previewStackAt = (i) => { stackIdx = i; renderTab(); };
+window.previewOrAddCard = (id) => {
+  const idx = cfg.middleCards.indexOf(id);
+  if (idx >= 0) { stackIdx = idx; renderTab(); }
+  else if (cfg.middleCards.length < 6) {
+    cfg.middleCards.push(id); stackIdx = cfg.middleCards.length - 1; cfg.presetId = 'custom'; renderTab();
+  }
+};
+window.toggleCard = (id) => {
+  const idx = cfg.middleCards.indexOf(id);
+  if (idx >= 0 && cfg.middleCards.length > 1) cfg.middleCards.splice(idx, 1);
+  else if (idx < 0 && cfg.middleCards.length < 6) { cfg.middleCards.push(id); stackIdx = cfg.middleCards.length - 1; }
+  cfg.presetId = 'custom';
+  if (stackIdx >= cfg.middleCards.length) stackIdx = Math.max(0, cfg.middleCards.length - 1);
+  renderTab();
+};
+window.setRing = (slot, id) => { cfg.rings[slot] = id; cfg.presetId = 'custom'; renderTab(); };
+window.triggerLive = () => { liveBanner = { tag:'外卖实时动态', title:'美团骑手距您 320m', sub:'预计3分钟送达 · 取餐码 482', badge:'3分钟' }; renderTab(); toast('已发送 Live Activity 至手表'); };
+window.clearLive = () => { liveBanner = null; renderTab(); toast('已撤回即时活动'); };
+
+document.getElementById('watchCv').onclick = () => {
+  if (!supportsMiddleCards(cfg)) return;
+  stackIdx++; renderTab();
+};
+document.getElementById('applyBtn').onclick = () => toast('已下发配置 JSON 至 WATCH GT (712609200)');
+
+function makeAuditPhone(title, sub, sc, tabId, activeIdx) {
+  const col = document.createElement('div'); col.className = 'ui-col';
+  const h = document.createElement('div'); h.className = 'ui-col-title'; h.textContent = title;
+  const s = document.createElement('div'); s.className = 'ui-col-sub'; s.textContent = sub;
+  const phone = document.createElement('div'); phone.className = 'phone';
+  const tabs = getVisibleTabs(sc);
+  const pal = PALETTES[sc.themeId] || PALETTES.white;
+  const accent = isNightForced(sc) ? '#FF3B30' : pal.accent;
+  const hint = !supportsMiddleCards(sc)
+    ? '时钟 + 三环 · 极简巨字模式（无中间组件）'
+    : `轻点表盘切换中卡预览 · ${(CARDS.find(c=>c.id===sc.middleCards[activeIdx])||CARDS[0]).title} (${activeIdx+1}/${sc.middleCards.length})`;
+
+  phone.innerHTML = `
+    <div class="notch"><span>23:43</span><span>5G · 93%</span></div>
+    <div class="appbar">
+      <div><div class="appbar-title">vivo自定义表盘</div><div class="appbar-sub">WATCH GT 已联动 · com.daoshi.watchfacestudio</div></div>
+      <button class="apply-btn" style="background:${accent}">应用到手表</button>
+    </div>
+    <div class="stage">
+      <div class="watch-shell"><canvas class="watch-cv" width="390" height="450"></canvas></div>
+      <div class="stage-pill">${hint}</div>
+    </div>
+    <div class="body">${buildPhoneTabHtml(sc, tabId, activeIdx)}</div>
+    <div class="nav" style="grid-template-columns:repeat(${tabs.length},1fr)">
+      ${tabs.map(t => `<div class="nav-item ${t.id===tabId?'active':''}" style="${t.id===tabId?'color:'+accent:''}"><span>${t.icon}</span><span>${t.label}</span></div>`).join('')}
+    </div>`;
+  renderWatchToCanvas(phone.querySelector('canvas'), sc, activeIdx, null);
+  col.appendChild(h); col.appendChild(s); col.appendChild(phone);
+  return col;
+}
+
+function renderAuditCards16(root) {
+  const sec = document.createElement('div');
+  sec.innerHTML = `<div class="audit-sec-title">全部 16 款中间组件卡片预览（仅「时钟 + 组件 + 三环」模式开放）</div>`;
+  const grid = document.createElement('div'); grid.className = 'audit-grid-4';
+  CARDS.forEach((c, i) => {
+    const box = document.createElement('div'); box.className = 'audit-item';
+    const cap = document.createElement('div'); cap.className = 'audit-cap'; cap.textContent = `${String(i+1).padStart(2,'0')} · ${c.title}`;
+    const sub = document.createElement('div'); sub.className = 'audit-sub'; sub.textContent = c.sub;
+    const cv = document.createElement('canvas'); cv.width = 390; cv.height = 450; cv.className = 'audit-cv';
+    renderWatchToCanvas(cv, {
+      layout:'modular_card', bezel:'v2a', themeId:'white', colorMode:'multi',
+      cardSurface:'glass', nightMode:'off', leftRuler:'aqi', rightRuler:'uv',
+      middleCards:[c.id], rings:['weather','battery','heart'],
+      customText:'Less, but better.', countdownTitle:'距离春节假期',
+    }, 0, null);
+    box.appendChild(cap); box.appendChild(sub); box.appendChild(cv);
+    grid.appendChild(box);
+  });
+  sec.appendChild(grid);
+  root.appendChild(sec);
+}
+
+function renderAuditRingsAndRulers(root) {
+  const sec1 = document.createElement('div');
+  sec1.innerHTML = `<div class="audit-sec-title">一、全部 13 款底部圆环微件（两种模式通用 · 高清放大预览）</div>`;
+  const rGrid = document.createElement('div'); rGrid.className = 'rings-grid';
+  const baseCfg = { cardSurface:'glass', themeId:'white', colorMode:'multi', nightMode:'off' };
+  RINGS.forEach(r => {
+    const card = document.createElement('div'); card.className = 'ring-card';
+    const cv = document.createElement('canvas'); cv.width = 132; cv.height = 132;
+    const ctx = cv.getContext('2d');
+    ctx.save();
+    ctx.scale(132 / 96, 132 / 96);
+    drawOneRing(ctx, 48, 48, r.id, baseCfg, '#FF6B1A', '#C7C7CC', '#FFFFFF', true, false, 'rgba(255,248,242,0.08)');
+    ctx.restore();
+    card.appendChild(cv);
+    card.innerHTML += `<div class="rc-name">${r.name}</div><div class="rc-id">${r.id}</div><div style="font-size:11px;color:#8e8e93;">${r.desc}</div>`;
+    // re-attach rendered canvas cleanly
+    card.replaceChild(cv, card.firstChild);
+    rGrid.appendChild(card);
+  });
+  // fix: innerHTML+= wiped canvas pixels, rebuild cleanly without innerHTML+=
+  rGrid.innerHTML = '';
+  RINGS.forEach(r => {
+    const card = document.createElement('div'); card.className = 'ring-card';
+    const cv = document.createElement('canvas'); cv.width = 132; cv.height = 132;
+    const ctx = cv.getContext('2d');
+    ctx.save(); ctx.scale(132 / 96, 132 / 96);
+    drawOneRing(ctx, 48, 48, r.id, baseCfg, '#FF6B1A', '#C7C7CC', '#FFFFFF', true, false, 'rgba(255,248,242,0.08)');
+    ctx.restore();
+    const n = document.createElement('div'); n.className = 'rc-name'; n.textContent = r.name;
+    const idEl = document.createElement('div'); idEl.className = 'rc-id'; idEl.textContent = r.id;
+    const dEl = document.createElement('div'); dEl.style.cssText = 'font-size:11px;color:#8e8e93;'; dEl.textContent = r.desc;
+    card.appendChild(cv); card.appendChild(n); card.appendChild(idEl); card.appendChild(dEl);
+    rGrid.appendChild(card);
+  });
+  sec1.appendChild(rGrid);
+  root.appendChild(sec1);
+
+  const sec2 = document.createElement('div');
+  sec2.innerHTML = `<div class="audit-sec-title">二、全部 7 款侧边标尺数据源（仅 V2-A / V2-B 侧边标尺表圈生效）</div>`;
+  const mGrid = document.createElement('div'); mGrid.className = 'rulers-grid';
+  RULER_METRICS.forEach(m => {
+    const c = document.createElement('div'); c.className = 'ruler-card';
+    c.innerHTML = `
+      <div style="font-size:13px;font-weight:700;color:#fff;">${m.label}</div>
+      <div style="font-size:11px;color:#FF9F0A;font-family:ui-monospace,monospace;margin-top:2px;">${m.id}</div>
+      <div class="ruler-bar-bg"><div class="ruler-bar-fill" style="width:${Math.round(m.ratio*100)}%;"></div></div>
+      <div style="font-size:11.5px;color:#c7c7cc;">角标：<b>${m.title}</b> / <b>${m.status}</b></div>`;
+    mGrid.appendChild(c);
+  });
+  sec2.appendChild(mGrid);
+  root.appendChild(sec2);
+}
+
+function renderAuditPolishFocus(root) {
+  root.innerHTML = `<div class="audit-page-title">Apple Modular Studio — 精细化视觉升级预览</div>
+    <div class="audit-page-sub">重做 V2-B 金属钛胶囊（贴边精雕槽 + 指针卡环）及 心率曲线 / 5小时天气 / 日出日落 / 三环运动进度 4 大组件</div>`;
+
+  const sec1 = document.createElement('div');
+  sec1.innerHTML = `<div class="audit-sec-title">一、表圈与金属钛胶囊 V2-B 重做特写（无遮挡、高精度刻度）</div>`;
+  const g1 = document.createElement('div'); g1.className = 'audit-grid-4';
+  const bezelSamples = [
+    ['V2-B 金属钛胶囊（模式二）', '11px 加粗钛金属槽 + Vitals 基准带 + 15×26 同轴胶囊', { layout:'modular_card', bezel:'v2b', themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'off', leftRuler:'aqi', rightRuler:'uv', middleCards:['diet'], rings:['weather','battery','heart'] }],
+    ['V2-B 金属钛胶囊（模式一）', '巨字模式下与 76 格钛尺肩线自然衔接', { layout:'ultra_tall', bezel:'v2b', themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'off', leftRuler:'aqi', rightRuler:'uv', middleCards:[], rings:['weather','activity','battery'] }],
+    ['V2-A 三阶精密橙标尺（对照）', '76 格三阶刻线 + 暖橙光晕指针', { layout:'modular_card', bezel:'v2a', themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'off', leftRuler:'aqi', rightRuler:'uv', middleCards:['diet'], rings:['weather','battery','heart'] }],
+    ['120 格跑道流光秒轨（升级）', '10 格渐变彗星尾迹 · 告别大面积平涂', { layout:'modular_card', bezel:'seconds', themeId:'volt', colorMode:'multi', cardSurface:'glass', nightMode:'off', leftRuler:'aqi', rightRuler:'uv', middleCards:['activity_3'], rings:['activity','battery','heart'] }],
+  ];
+  bezelSamples.forEach(([title, sub, sc]) => {
+    const box = document.createElement('div'); box.className = 'audit-item';
+    box.innerHTML = `<div class="audit-cap">${title}</div><div class="audit-sub">${sub}</div>`;
+    const cv = document.createElement('canvas'); cv.width = 390; cv.height = 450; cv.className = 'audit-cv';
+    renderWatchToCanvas(cv, sc, 0, null);
+    box.appendChild(cv); g1.appendChild(box);
+  });
+  sec1.appendChild(g1);
+  root.appendChild(sec1);
+
+  const sec2 = document.createElement('div');
+  sec2.innerHTML = `<div class="audit-sec-title">二、重点重做 4 款组件实机效果（心率 · 天气 · 日出日落 · 三运动进度）</div>`;
+  const g2 = document.createElement('div'); g2.className = 'audit-grid-4';
+  const cardSamples = [
+    ['心率曲线 (hr_chart)', '22 根渐变区间柱 + 虚线标尺 + 末点红晕', 'hr_chart'],
+    ['5 小时天气 (weather_5h)', '5 款矢量天气图标 + 激活胶囊 + 温感趋势线', 'weather_5h'],
+    ['太阳日出日落 (sun_arc)', '正弦昼夜曲线 + 暮色渐层 + 三层光学太阳球', 'sun_arc'],
+    ['三运动进度 (activity_3)', '左三层活力环 + 右三行大字进度条', 'activity_3'],
+  ];
+  cardSamples.forEach(([title, sub, cid]) => {
+    const box = document.createElement('div'); box.className = 'audit-item';
+    box.innerHTML = `<div class="audit-cap">${title}</div><div class="audit-sub">${sub}</div>`;
+    const cv = document.createElement('canvas'); cv.width = 390; cv.height = 450; cv.className = 'audit-cv';
+    renderWatchToCanvas(cv, {
+      layout:'modular_card', bezel:'v2b', themeId:'white', colorMode:'multi',
+      cardSurface:'glass', nightMode:'off', leftRuler:'aqi', rightRuler:'uv',
+      middleCards:[cid], rings:['weather','battery','heart'],
+    }, 0, null);
+    box.appendChild(cv); g2.appendChild(box);
+  });
+  sec2.appendChild(g2);
+  root.appendChild(sec2);
+}
+
+async function boot() {
+  await Promise.all([
+    document.fonts.load('500 90px "SFProRound"'),
+    document.fonts.load('300 166px "AntonioLight"'),
+  ]);
+  await document.fonts.ready;
+
+  const params = new URLSearchParams(location.search);
+  const audit = params.get('audit');
+  if (audit) {
+    document.body.classList.add('audit-mode');
+    document.getElementById('phoneRoot').style.display = 'none';
+    document.getElementById('sideInfo').style.display = 'none';
+    const root = document.getElementById('auditRoot');
+    root.style.display = 'block';
+
+    if (audit === 'ui') {
+      root.innerHTML = `<div class="audit-page-title">vivo自定义表盘 — 前端交互逻辑重构验收</div>
+        <div class="audit-page-sub">严格区分「时钟 + 三环」与「时钟 + 组件 + 三环」两种结构，消除跨模式与无效选项矛盾</div>`;
+      const row = document.createElement('div'); row.className = 'ui-audit-row';
+      row.appendChild(makeAuditPhone(
+        '模式一：时钟 + 三环（4 Tab 导航）',
+        '不开放「中间组件」入口 · 仅展示模式一精选预设',
+        { presetId:'ultra_tall', layout:'ultra_tall', bezel:'v2a', themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'auto', leftRuler:'aqi', rightRuler:'uv', middleCards:['diet'], rings:['weather','heart','battery'] },
+        'layout', 0
+      ));
+      row.appendChild(makeAuditPhone(
+        '模式二：时钟 + 组件 + 三环（5 Tab 导航）',
+        '开放「中间组件」入口 · 支持 16 款卡片与点击预览',
+        { presetId:'ultra_orange', layout:'modular_card', bezel:'v2a', themeId:'white', colorMode:'multi', cardSurface:'glass', nightMode:'auto', leftRuler:'aqi', rightRuler:'uv', middleCards:['diet','weather_5h','sun_arc','quote'], rings:['weather','battery','heart'] },
+        'components', 2
+      ));
+      row.appendChild(makeAuditPhone(
+        '条件联动：外观刻度依赖锁定',
+        '跑道秒轨自动隐藏左右标尺 · 单色色盘锁定多彩圆环开关',
+        { presetId:'ultra_tall_sand', layout:'ultra_tall', bezel:'seconds', themeId:'sand', colorMode:'mono', cardSurface:'glass', nightMode:'off', leftRuler:'aqi', rightRuler:'uv', middleCards:['diet'], rings:['battery','calories','heart'] },
+        'appearance', 0
+      ));
+      root.appendChild(row);
+    } else if (audit === 'modes' || audit === '1') {
+      root.innerHTML = `<div class="audit-page-title">Apple Modular Studio — 双模式全预设表盘预览</div>
+        <div class="audit-page-sub">模式一（4 款纯时钟 + 三环）与 模式二（7 款时钟 + 组件 + 三环）</div>`;
+      const m1 = PRESETS.filter(p => p.mode === 'clockRings');
+      const m2 = PRESETS.filter(p => p.mode === 'clockCardRings');
+      [[`一、模式一：时钟 + 三环（${m1.length} 款精选预设 · 无中间组件）`, m1],
+       [`二、模式二：时钟 + 组件 + 三环（${m2.length} 款精选预设 · 开放 16 款组件）`, m2]].forEach(([title, list]) => {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="audit-sec-title">${title}</div>`;
+        const grid = document.createElement('div'); grid.className = 'audit-grid-4';
+        list.forEach((p, idx) => {
+          const box = document.createElement('div'); box.className = 'audit-item';
+          const cap = document.createElement('div'); cap.className = 'audit-cap'; cap.textContent = `${idx+1}. ${p.name}`;
+          const sub = document.createElement('div'); sub.className = 'audit-sub'; sub.textContent = p.sub;
+          const cv = document.createElement('canvas'); cv.width = 390; cv.height = 450; cv.className = 'audit-cv';
+          renderWatchToCanvas(cv, {
+            layout:p.layout, bezel:p.bezel, themeId:p.themeId, colorMode:p.colorMode,
+            cardSurface:p.cardSurface, nightMode:p.nightMode, leftRuler:'aqi', rightRuler:'uv',
+            middleCards:p.cards, rings:p.rings, customText:'Less, but better.', countdownTitle:'距离春节假期',
+          }, 0, null);
+          box.appendChild(cap); box.appendChild(sub); box.appendChild(cv);
+          grid.appendChild(box);
+        });
+        sec.appendChild(grid);
+        root.appendChild(sec);
+      });
+    } else if (audit === 'polish_focus') {
+      renderAuditPolishFocus(root);
+    } else if (audit === 'cards16') {
+      renderAuditCards16(root);
+    } else if (audit === 'rings_rulers') {
+      renderAuditRingsAndRulers(root);
+    } else {
+      renderAuditCards16(root);
+      renderAuditRingsAndRulers(root);
+    }
+  } else {
+    renderTab();
+  }
+}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<template>
+  <stack class="wrap">
+    <div class="ov-header-bg"></div>
+    <text class="ov-title" style="color: {{cTop}}">Ultra 配色</text>
+    <text class="ov-name" style="color: {{cSec}}">{{themeName}}</text>
+
+    <div class="ov-ring" style="left: 30px;  top: 102px; border-color: {{themeId === 'ultra_orange' ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('ultra_orange')"></div>
+    <div class="ov-dot"  style="left: 38px;  top: 110px; background-color: #FF6B1A" onclick="pickTheme('ultra_orange')"></div>
+    <div class="ov-ring" style="left: 99px;  top: 102px; border-color: {{themeId === 'ultra_blue'   ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('ultra_blue')"></div>
+    <div class="ov-dot"  style="left: 107px; top: 110px; background-color: #0A84FF" onclick="pickTheme('ultra_blue')"></div>
+    <div class="ov-ring" style="left: 168px; top: 102px; border-color: {{themeId === 'ultra_green'  ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('ultra_green')"></div>
+    <div class="ov-dot"  style="left: 176px; top: 110px; background-color: #30D158" onclick="pickTheme('ultra_green')"></div>
+    <div class="ov-ring" style="left: 237px; top: 102px; border-color: {{themeId === 'sand'         ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('sand')"></div>
+    <div class="ov-dot"  style="left: 245px; top: 110px; background-color: #DFC092" onclick="pickTheme('sand')"></div>
+    <div class="ov-ring" style="left: 306px; top: 102px; border-color: {{themeId === 'orange'       ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('orange')"></div>
+    <div class="ov-dot"  style="left: 314px; top: 110px; background-color: #E05214" onclick="pickTheme('orange')"></div>
+
+    <div class="ov-ring" style="left: 30px;  top: 178px; border-color: {{themeId === 'amber'        ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('amber')"></div>
+    <div class="ov-dot"  style="left: 38px;  top: 186px; background-color: #E6BA4C" onclick="pickTheme('amber')"></div>
+    <div class="ov-ring" style="left: 99px;  top: 178px; border-color: {{themeId === 'red'          ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('red')"></div>
+    <div class="ov-dot"  style="left: 107px; top: 186px; background-color: #D93B3B" onclick="pickTheme('red')"></div>
+    <div class="ov-ring" style="left: 168px; top: 178px; border-color: {{themeId === 'starlight'    ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('starlight')"></div>
+    <div class="ov-dot"  style="left: 176px; top: 186px; background-color: #D2CAB9" onclick="pickTheme('starlight')"></div>
+    <div class="ov-ring" style="left: 237px; top: 178px; border-color: {{themeId === 'white'        ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('white')"></div>
+    <div class="ov-dot"  style="left: 245px; top: 186px; background-color: #E0E0E4" onclick="pickTheme('white')"></div>
+    <div class="ov-ring" style="left: 306px; top: 178px; border-color: {{themeId === 'olive'        ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('olive')"></div>
+    <div class="ov-dot"  style="left: 314px; top: 186px; background-color: #97A676" onclick="pickTheme('olive')"></div>
+
+    <div class="ov-ring" style="left: 30px;  top: 254px; border-color: {{themeId === 'cypress'      ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('cypress')"></div>
+    <div class="ov-dot"  style="left: 38px;  top: 262px; background-color: #5E9E7C" onclick="pickTheme('cypress')"></div>
+    <div class="ov-ring" style="left: 99px;  top: 254px; border-color: {{themeId === 'navy'         ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('navy')"></div>
+    <div class="ov-dot"  style="left: 107px; top: 262px; background-color: #6B92C4" onclick="pickTheme('navy')"></div>
+    <div class="ov-ring" style="left: 168px; top: 254px; border-color: {{themeId === 'chambray'     ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('chambray')"></div>
+    <div class="ov-dot"  style="left: 176px; top: 262px; background-color: #86A4C4" onclick="pickTheme('chambray')"></div>
+    <div class="ov-ring" style="left: 237px; top: 254px; border-color: {{themeId === 'magenta'      ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('magenta')"></div>
+    <div class="ov-dot"  style="left: 245px; top: 262px; background-color: #D16497" onclick="pickTheme('magenta')"></div>
+    <div class="ov-ring" style="left: 306px; top: 254px; border-color: {{themeId === 'lavender'     ? '#FFFFFF' : 'transparent'}}" onclick="pickTheme('lavender')"></div>
+    <div class="ov-dot"  style="left: 314px; top: 262px; background-color: #A495D1" onclick="pickTheme('lavender')"></div>
+
+    <div class="ov-done-bg" style="background-color: {{cPri}}" onclick="onDone"></div>
+    <text class="ov-done-txt" onclick="onDone">完成</text>
+  </stack>
+</template>
+
+<script>
+import storage from '@blueos.storage.storage'
+import event from '@blueos.app.event.eventManager'
+import router from '@blueos.app.appmanager.router'
+import { THEMES, PREFS_KEY, getThemeById } from '../watchface/themes.js'
+
+const PREFS_EVENT = 'mu.watchface.PREFS_CHANGED'
+
+export default {
+  data() {
+    const t = THEMES[0]
+    return {
+      themeId: t.id,
+      themeName: t.name,
+      cTop: t.primaryTop,
+      cPri: t.primary,
+      cSec: t.secondary,
+    }
+  },
+
+  onInit() {
+    try {
+      storage.get({
+        key: PREFS_KEY,
+        default: '',
+        success: (raw) => {
+          if (!raw) return
+          try {
+            const p = typeof raw === 'string' ? JSON.parse(raw) : raw
+            if (p && p.themeId) this.applyTheme(p.themeId)
+          } catch (e) {}
+        },
+        fail: () => {},
+      })
+    } catch (e) {}
+  },
+
+  applyTheme(id) {
+    const t = getThemeById(id)
+    this.themeId = t.id
+    this.themeName = t.name
+    this.cTop = t.primaryTop
+    this.cPri = t.primary
+    this.cSec = t.secondary
+  },
+
+  pickTheme(id) {
+    this.applyTheme(id)
+    const prefs = { themeId: id }
+    try {
+      storage.set({
+        key: PREFS_KEY,
+        value: JSON.stringify(prefs),
+        success: () => {
+          try {
+            event.publish({ eventName: PREFS_EVENT, options: { params: prefs, permissions: ['all'] } })
+          } catch (e) {}
+        },
+        fail: () => {},
+      })
+    } catch (e) {}
+  },
+
+  onDone() {
+    try { router.back() } catch (e) {}
+  },
+}
+</script>
+
+<style>
+.wrap { width: 390px; height: 450px; background-color: #000000; }
+.ov-header-bg { position: absolute; left: 30px; top: 30px; width: 330px; height: 50px; border-radius: 16px; background-color: #1A1A1A; }
+.ov-title { position: absolute; left: 46px; top: 41px; width: 130px; height: 28px; line-height: 28px; font-size: 20px; font-weight: 700; }
+.ov-name  { position: absolute; left: 184px; top: 43px; width: 160px; height: 24px; line-height: 24px; text-align: right; font-size: 16px; font-weight: 600; }
+.ov-ring  { position: absolute; width: 54px; height: 54px; border-radius: 27px; border-width: 2.5px; background-color: transparent; }
+.ov-dot   { position: absolute; width: 38px; height: 38px; border-radius: 19px; }
+.ov-done-bg  { position: absolute; left: 90px; top: 360px; width: 210px; height: 48px; border-radius: 24px; }
+.ov-done-txt { position: absolute; left: 90px; top: 360px; width: 210px; height: 48px; line-height: 48px; text-align: center; color: #000000; font-size: 18px; font-weight: 700; }
+</style>

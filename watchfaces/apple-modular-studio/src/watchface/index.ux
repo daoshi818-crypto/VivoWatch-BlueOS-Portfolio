@@ -1,0 +1,2460 @@
+<template>
+  <stack class="wrap">
+    <!-- Active Watchface View (390x450) -->
+    <stack class="container" show="{{!isAod}}">
+      <!-- Optional Layout / Bezel Backdrop Art (Verified /assets/s/bezel/* paths) -->
+      <image class="full-bg" show="{{layout === 'liquid_glass' && !isNightFlag}}" src="/assets/s/bezel/liquid_glass_bg.png"></image>
+      <image class="full-bg" show="{{bezel === 'compass'}}" src="/assets/s/bezel/compass_72.png"></image>
+      <image class="full-bg" show="{{layout === 'solar' && !isNightFlag}}" src="/assets/s/bezel/solar_dusk.png"></image>
+
+      <!-- Lightweight Apple Watch Ultra Sweeping Seconds (Static 120-tick base + 4 slim edge strip canvases) -->
+      <image class="full-bg" show="{{bezel === 'seconds'}}" src="/assets/s/bezel/seconds_base.png"></image>
+      <canvas id="secTop" style="opacity: {{secondsFrameOpacity}};" class="sec-top" show="{{bezel === 'seconds'}}"></canvas>
+      <canvas id="secBot" style="opacity: {{secondsFrameOpacity}};" class="sec-bot" show="{{bezel === 'seconds'}}"></canvas>
+      <canvas id="secL" style="opacity: {{secondsFrameOpacity}};" class="sec-l" show="{{bezel === 'seconds'}}"></canvas>
+      <canvas id="secR" style="opacity: {{secondsFrameOpacity}};" class="sec-r" show="{{bezel === 'seconds'}}"></canvas>
+      <div class="sec-anchor" show="{{bezel === 'seconds'}}" style="background-color: {{secAnchorColor}};"></div>
+      <div class="sec-bead" show="{{bezel === 'seconds' && secondsBeadVisible}}" style="left: {{secX}}px; top: {{secY}}px; background-color: {{secBeadColor}};"></div>
+
+      <!-- V2-A / V2-B Curved Side Rulers (82x450 each) + Native Crisp Corner Labels -->
+      <canvas id="rulerL" class="ruler-l" show="{{showRulers}}"></canvas>
+      <canvas id="rulerR" class="ruler-r" show="{{showRulers}}"></canvas>
+      <text class="ruler-top-l" show="{{showRulers}}" style="color: {{cRulerTitle}}">{{rulerLTitle}}</text>
+      <text class="ruler-top-r" show="{{showRulers}}" style="color: {{cRulerTitle}}">{{rulerRTitle}}</text>
+      <text class="ruler-bot-l" show="{{showRulers}}" style="color: {{cPri}}">{{rulerLStatus}}</text>
+      <text class="ruler-bot-r" show="{{showRulers}}" style="color: {{cPri}}">{{rulerRStatus}}</text>
+
+      <!-- Date Header (Center) & Infograph Asymmetric Big Date (Top-Left) -->
+      <text class="date-txt" show="{{layout !== 'infograph'}}" style="top: {{dateTop}}px; color: {{cDate}}">{{dateText}}</text>
+      <text class="info-wk" show="{{layout === 'infograph'}}" style="left: {{infoDateLeft}}px; top: {{infoWkTop}}px; color: {{cPri}}">{{infoWeek}}</text>
+      <text class="info-day" show="{{layout === 'infograph'}}" style="left: {{infoDateLeft}}px; top: {{infoDayTop}}px; color: {{cTop}}">{{infoDay}}</text>
+
+      <!-- Hero Time Numerals: Standard SF-Pro-Rounded (90px) & Infograph Small (72px) -->
+      <stack class="time-std" show="{{!isTallTime}}" style="top: {{timeTop}}px; height: {{stdDigH}}px;">
+        <image class="dig-std" style="left: {{h1X}}px; width: {{h1W}}px; height: {{stdDigH}}px;" src="{{h1Src}}"></image>
+        <image class="dig-std" style="left: {{h2X}}px; width: {{h2W}}px; height: {{stdDigH}}px;" src="{{h2Src}}"></image>
+        <image class="dig-std" style="left: {{colX}}px; width: {{colW}}px; height: {{stdDigH}}px;" src="{{colSrc}}"></image>
+        <image class="dig-std" style="left: {{m1X}}px; width: {{m1W}}px; height: {{stdDigH}}px;" src="{{m1Src}}"></image>
+        <image class="dig-std" style="left: {{m2X}}px; width: {{m2W}}px; height: {{stdDigH}}px;" src="{{m2Src}}"></image>
+      </stack>
+
+      <!-- Hero Time Numerals: Ultra Tall & Flux Stacked Antonio 300 (height=176px) -->
+      <stack class="time-tall-full" show="{{isTallTime}}">
+        <image class="dig-tall" style="left: {{h1X}}px; top: {{hRowTop}}px; width: {{h1W}}px;" src="{{h1Src}}"></image>
+        <image class="dig-tall" style="left: {{h2X}}px; top: {{hRowTop}}px; width: {{h2W}}px;" src="{{h2Src}}"></image>
+        <image class="dig-tall" show="{{layout !== 'flux'}}" style="left: {{colX}}px; top: {{hRowTop}}px; width: 22px;" src="{{colSrc}}"></image>
+        <image class="dig-tall" style="left: {{m1X}}px; top: {{mRowTop}}px; width: {{m1W}}px;" src="{{m1Src}}"></image>
+        <image class="dig-tall" style="left: {{m2X}}px; top: {{mRowTop}}px; width: {{m2W}}px;" src="{{m2Src}}"></image>
+      </stack>
+
+      <!-- Ultra Tall Bottom Diet Line & Flux Horizon Capsule -->
+      <text class="tall-sub" show="{{layout === 'ultra_tall' && cfg.bottomSlot === 'diet'}}" style="color: {{cPri}}">{{tallSubText}}</text>
+      <div class="flux-pill" show="{{layout === 'flux'}}">
+        <text class="flux-pill-txt">{{fluxSummary}}</text>
+      </div>
+
+      <!-- Middle Interactive Card / Mini Smart Stack / Live Activity Takeover -->
+      <stack class="mid-slot" show="{{showMidCard}}" style="left: {{midLeft}}px; width: {{midW}}px; top: {{midTop}}px;">
+        <!-- watchOS 11 Graphic Rectangular Canvas (handles stealth surface + all 16 rich complications) -->
+        <canvas id="midCanvas" class="mid-canvas" style="width: {{midW}}px;"></canvas>
+
+        <!-- Touch Zones (Preserved Interactive Controls) -->
+        <div class="mid-tap-main" style="width: {{midW}}px;" onclick="onTapMidCard"></div>
+        <div class="mid-btn-l" show="{{midShowActionBtns}}" onclick="onTapMidLeft"></div>
+        <div class="mid-btn-r" show="{{midShowActionBtns}}" onclick="onTapMidRight"></div>
+        <div class="mid-btn-dismiss" show="{{isLiveTakeover}}" onclick="onDismissLive"></div>
+      </stack>
+
+      <!-- Bottom 3 Apple Watch Graphic Circular Subdials (Pure OLED, ZERO ugly outer gray border) -->
+      <stack class="sub-slot" show="{{showBottomRings}}" style="left: {{ringLeft0}}px; top: {{ringsTop}}px;">
+        <canvas id="ring0" class="ring-cv"></canvas>
+        <div class="sub-tap" onclick="onTapRing(0)"></div>
+      </stack>
+
+      <stack class="sub-slot" show="{{showBottomRings}}" style="left: 149px; top: {{ringsTop}}px;">
+        <canvas id="ring1" class="ring-cv"></canvas>
+        <div class="sub-tap" onclick="onTapRing(1)"></div>
+      </stack>
+
+      <stack class="sub-slot" show="{{showBottomRings}}" style="left: {{ringLeft2}}px; top: {{ringsTop}}px;">
+        <canvas id="ring2" class="ring-cv"></canvas>
+        <div class="sub-tap" onclick="onTapRing(2)"></div>
+      </stack>
+
+      <!-- Bottom Diagnostic Toast (Appears cleanly on tap / sync events) -->
+      <text class="bot-diag" show="{{diagMsg !== ''}}" style="color: {{diagColor}}">{{diagMsg}}</text>
+      <div class="tap-sync" onclick="onTapStudioSync"></div>
+
+      <!-- Ruler Corner Tap Targets -->
+      <div class="tap-ruler-l" onclick="onTapRuler('left')"></div>
+      <div class="tap-ruler-r" onclick="onTapRuler('right')"></div>
+    </stack>
+
+    <!-- AOD Low-Power OLED View -->
+    <stack class="container" show="{{isAod}}">
+      <text class="date-txt" style="top: 40px; color: #78787D">{{dateText}}</text>
+      <stack class="time-std" show="{{!isTallTime}}" style="top: 84px; height: 90px;">
+        <image class="dig-std" style="left: {{h1X}}px; width: {{h1W}}px; height: 90px;" src="{{aodH1Src}}"></image>
+        <image class="dig-std" style="left: {{h2X}}px; width: {{h2W}}px; height: 90px;" src="{{aodH2Src}}"></image>
+        <image class="dig-std" style="left: {{colX}}px; width: 20px; height: 90px;" src="/assets/s/std/aod/dc.png"></image>
+        <image class="dig-std" style="left: {{m1X}}px; width: {{m1W}}px; height: 90px;" src="{{aodM1Src}}"></image>
+        <image class="dig-std" style="left: {{m2X}}px; width: {{m2W}}px; height: 90px;" src="{{aodM2Src}}"></image>
+      </stack>
+      <stack class="time-tall-full" show="{{isTallTime}}">
+        <image class="dig-tall" style="left: {{h1X}}px; top: {{hRowTop}}px; width: {{h1W}}px;" src="{{aodH1Src}}"></image>
+        <image class="dig-tall" style="left: {{h2X}}px; top: {{hRowTop}}px; width: {{h2W}}px;" src="{{aodH2Src}}"></image>
+        <image class="dig-tall" show="{{layout !== 'flux'}}" style="left: {{colX}}px; top: {{hRowTop}}px; width: 22px;" src="/assets/s/tall/aod/dc.png"></image>
+        <image class="dig-tall" style="left: {{m1X}}px; top: {{mRowTop}}px; width: {{m1W}}px;" src="{{aodM1Src}}"></image>
+        <image class="dig-tall" style="left: {{m2X}}px; top: {{mRowTop}}px; width: {{m2W}}px;" src="{{aodM2Src}}"></image>
+      </stack>
+    </stack>
+  </stack>
+</template>
+
+<script>
+import battery from '@blueos.hardware.battery'
+import health from '@blueos.health.health'
+import event from '@blueos.app.event.eventManager'
+import storage from '@blueos.storage.storage'
+
+import {
+  PALETTES,
+  CONFIG_EVENT,
+  defaultConfig,
+  sanitizeConfig,
+  loadStudioConfig,
+  saveStudioConfig,
+} from './config.js'
+import { getLunarInfo, getMoonPhase } from './lunar.js'
+import {
+  connectStudioLink,
+  requestAllSync,
+  sendWaterDelta,
+  disconnectStudioLink,
+  isSnapshotToday,
+  dismissStudioLive,
+  getStudioLinkDiagnostic,
+} from './studio-link.js'
+
+const CN_WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const THERMAL_STOPS = [
+  [56, 206, 232],  // watchOS cool cyan
+  [52, 211, 102],  // watchOS mild green
+  [255, 214, 10],  // watchOS warm yellow
+  [255, 149, 0],   // watchOS orange
+  [255, 69, 58],   // watchOS hot red
+]
+const AQI_STOPS = [
+  [48, 209, 88],
+  [255, 214, 10],
+  [255, 159, 10],
+  [255, 69, 58],
+  [191, 90, 242],
+]
+
+const FONT_NUM = '"SFProRound", -apple-system, sans-serif'
+const FONT_UI = '"SFProRound", "PingFang SC", "Microsoft YaHei", sans-serif'
+
+function pad2(n) { return n < 10 ? '0' + n : '' + n }
+function clamp01(v) { return !v || v < 0 ? 0 : (v > 1 ? 1 : v) }
+
+function rgbaHex(hex, a) {
+  if (!hex || typeof hex !== 'string' || hex[0] !== '#' || hex.length < 7) {
+    return 'rgba(255,107,26,' + a + ')'
+  }
+  const r = parseInt(hex.slice(1, 3), 16) || 0
+  const g = parseInt(hex.slice(3, 5), 16) || 0
+  const b = parseInt(hex.slice(5, 7), 16) || 0
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2))
+  ctx.beginPath()
+  ctx.moveTo(x + rad, y)
+  ctx.lineTo(x + w - rad, y)
+  ctx.arcTo(x + w, y, x + w, y + rad, rad)
+  ctx.lineTo(x + w, y + h - rad)
+  ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad)
+  ctx.lineTo(x + rad, y + h)
+  ctx.arcTo(x, y + h, x, y + h - rad, rad)
+  ctx.lineTo(x, y + rad)
+  ctx.arcTo(x, y, x + rad, y, rad)
+  ctx.closePath()
+}
+
+function drawDashedLine(ctx, x1, y1, x2, y2, dash, gap) {
+  const dx = x2 - x1, dy = y2 - y1
+  const len = Math.hypot(dx, dy)
+  if (len <= 0) return
+  const ux = dx / len, uy = dy / len
+  ctx.beginPath()
+  for (let d = 0; d < len; d += dash + gap) {
+    const end = Math.min(len, d + dash)
+    ctx.moveTo(x1 + ux * d, y1 + uy * d)
+    ctx.lineTo(x1 + ux * end, y1 + uy * end)
+  }
+  ctx.stroke()
+}
+
+// Pure BlueOS-safe vector heart (zero save/translate/bezierCurveTo)
+function drawVectorHeart(ctx, cx, cy, size, color) {
+  const r = size * 0.28
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.arc(cx - r * 0.92, cy - r * 0.45, r, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.arc(cx + r * 0.92, cy - r * 0.45, r, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(cx - r * 1.82, cy - r * 0.1)
+  ctx.lineTo(cx, cy + size * 0.44)
+  ctx.lineTo(cx + r * 1.82, cy - r * 0.1)
+  ctx.closePath()
+  ctx.fill()
+}
+
+// Pure BlueOS-safe layered cloud (zero save/translate/scale/createLinearGradient)
+function drawAppleCloud(ctx, cx, cy, scale, topCol, botCol) {
+  const s = scale || 1
+  ctx.fillStyle = botCol
+  ctx.beginPath(); ctx.arc(cx - 5.4 * s, cy + 2.8 * s, 4.2 * s, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(cx - 1.2 * s, cy - 0.5 * s, 5.4 * s, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(cx + 4.2 * s, cy + 0.6 * s, 4.6 * s, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(cx + 6.4 * s, cy + 2.9 * s, 3.5 * s, 0, Math.PI * 2); ctx.fill()
+  roundRectPath(ctx, cx - 5.6 * s, cy + 1.4 * s, 12.4 * s, 5.2 * s, 2.6 * s)
+  ctx.fill()
+
+  ctx.fillStyle = topCol
+  ctx.beginPath(); ctx.arc(cx - 5.0 * s, cy + 2.0 * s, 3.5 * s, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(cx - 1.2 * s, cy - 1.1 * s, 4.6 * s, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(cx + 3.9 * s, cy - 0.1 * s, 3.8 * s, 0, Math.PI * 2); ctx.fill()
+  roundRectPath(ctx, cx - 5.2 * s, cy + 0.9 * s, 11.4 * s, 4.4 * s, 2.2 * s)
+  ctx.fill()
+}
+
+// Pure BlueOS-safe weather glyphs (zero save/restore/createLinearGradient)
+function drawAppleWeatherGlyph(ctx, cx, cy, kind, isNight) {
+  if (isNight) {
+    ctx.strokeStyle = '#FF3B30'
+    ctx.fillStyle = '#FF3B30'
+    if (kind === 'sun') {
+      ctx.lineWidth = 1.6; ctx.lineCap = 'round'
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4
+        ctx.beginPath()
+        ctx.moveTo(cx + Math.cos(a) * 6.8, cy + Math.sin(a) * 6.8)
+        ctx.lineTo(cx + Math.cos(a) * 9.5, cy + Math.sin(a) * 9.5)
+        ctx.stroke()
+      }
+      ctx.beginPath(); ctx.arc(cx, cy, 4.6, 0, Math.PI * 2); ctx.fill()
+    } else if (kind === 'night') {
+      ctx.beginPath(); ctx.arc(cx - 0.5, cy, 6.2, 0, Math.PI * 2); ctx.fill()
+      ctx.beginPath(); ctx.arc(cx + 2.6, cy - 1.5, 5.2, 0, Math.PI * 2); ctx.fillStyle = '#1E080A'; ctx.fill()
+    } else {
+      drawAppleCloud(ctx, cx, cy + 1.0, 0.92, '#FF453A', '#B82620')
+    }
+    return
+  }
+
+  if (kind === 'sun') {
+    ctx.beginPath(); ctx.arc(cx, cy, 9.8, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255,204,10,0.16)'; ctx.fill()
+    ctx.strokeStyle = '#FFD60A'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4
+      ctx.beginPath()
+      ctx.moveTo(cx + Math.cos(a) * 7.0, cy + Math.sin(a) * 7.0)
+      ctx.lineTo(cx + Math.cos(a) * 9.4, cy + Math.sin(a) * 9.4)
+      ctx.stroke()
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, 4.8, 0, Math.PI * 2); ctx.fillStyle = '#FF9F0A'; ctx.fill()
+    ctx.beginPath(); ctx.arc(cx - 0.6, cy - 0.6, 3.8, 0, Math.PI * 2); ctx.fillStyle = '#FFD60A'; ctx.fill()
+  } else if (kind === 'partly') {
+    ctx.beginPath(); ctx.arc(cx + 4.2, cy - 3.6, 6.6, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255,204,10,0.18)'; ctx.fill()
+    ctx.beginPath(); ctx.arc(cx + 4.2, cy - 3.6, 4.4, 0, Math.PI * 2)
+    ctx.fillStyle = '#FFD60A'; ctx.fill()
+    drawAppleCloud(ctx, cx - 1.4, cy + 2.4, 0.90, '#FFFFFF', '#BCC6D4')
+  } else if (kind === 'cloudy') {
+    drawAppleCloud(ctx, cx + 2.8, cy - 2.2, 0.72, '#AEB8C7', '#7F8999')
+    drawAppleCloud(ctx, cx - 1.4, cy + 2.2, 0.94, '#F5F7FA', '#B4BECC')
+  } else if (kind === 'rain') {
+    drawAppleCloud(ctx, cx, cy - 2.6, 0.88, '#E4E9F2', '#A0ACC0')
+    ctx.lineCap = 'round'; ctx.lineWidth = 1.8; ctx.strokeStyle = '#5AC8FA'
+    const drops = [[-4.4, 4.8, 8.6], [0.0, 5.4, 9.6], [4.4, 4.8, 8.6]]
+    for (let i = 0; i < drops.length; i++) {
+      const dx = drops[i][0], y1 = drops[i][1], y2 = drops[i][2]
+      ctx.beginPath(); ctx.moveTo(cx + dx, cy + y1); ctx.lineTo(cx + dx - 1.6, cy + y2); ctx.stroke()
+    }
+  } else {
+    ctx.beginPath(); ctx.arc(cx - 1.0, cy + 0.2, 8.0, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255,220,90,0.14)'; ctx.fill()
+    ctx.beginPath(); ctx.arc(cx - 1.0, cy + 0.4, 6.0, 0, Math.PI * 2)
+    ctx.fillStyle = '#FFD60A'; ctx.fill()
+    ctx.beginPath(); ctx.arc(cx + 2.4, cy - 1.6, 5.1, 0, Math.PI * 2)
+    ctx.fillStyle = '#181C24'; ctx.fill()
+    const sx = cx + 6.0, sy = cy - 4.6
+    ctx.fillStyle = '#FFF6B8'
+    ctx.beginPath(); ctx.arc(sx, sy, 1.4, 0, Math.PI * 2); ctx.fill()
+  }
+}
+
+// Pure JS text width estimator (BlueOS Canvas 2D does not reliably implement ctx.measureText)
+function approxTextWidth(text, fontPx) {
+  const s = String(text || '')
+  const sz = fontPx || 12
+  let w = 0
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i)
+    if (code > 255) w += sz * 1.02
+    else if (code === 32 || code === 46 || code === 58 || code === 45 || code === 47) w += sz * 0.36
+    else w += sz * 0.62
+  }
+  return w
+}
+
+function fitText(text, maxW, fontPx) {
+  const s = String(text || '')
+  if (!maxW || approxTextWidth(s, fontPx) <= maxW) return s
+  let out = s
+  while (out.length > 1 && approxTextWidth(out + '…', fontPx) > maxW) {
+    out = out.slice(0, -1)
+  }
+  return out + '…'
+}
+
+// Pure BlueOS-safe watchOS Card Surface (ZERO createLinearGradient / clip / quadraticCurveTo)
+function drawWatchOsCardSurface(ctx, w, h, isGlass, isNight, layout) {
+  const cardH = h - 2
+  if (!isGlass) {
+    roundRectPath(ctx, 1, 1, w - 2, cardH - 2, 22)
+    if (isNight) {
+      ctx.fillStyle = 'rgba(24, 6, 8, 0.92)'
+    } else if (layout === 'solar' || layout === 'liquid_glass') {
+      ctx.fillStyle = 'rgba(12, 14, 22, 0.78)'
+    } else {
+      ctx.fillStyle = '#121216'
+    }
+    ctx.fill()
+    ctx.lineWidth = 1
+    ctx.strokeStyle = isNight ? 'rgba(255, 59, 48, 0.24)' : 'rgba(255, 255, 255, 0.08)'
+    ctx.stroke()
+    return
+  }
+
+  // 1. Clean smoked dark glass body using flat rgba (100% reliable on BlueOS OLED)
+  roundRectPath(ctx, 1, 1, w - 2, cardH - 2, 22)
+  if (isNight) {
+    ctx.fillStyle = 'rgba(34, 8, 10, 0.86)'
+  } else if (layout === 'liquid_glass') {
+    ctx.fillStyle = 'rgba(18, 28, 48, 0.76)'
+  } else if (layout === 'solar') {
+    ctx.fillStyle = 'rgba(22, 18, 38, 0.76)'
+  } else {
+    ctx.fillStyle = 'rgba(26, 28, 34, 0.86)'
+  }
+  ctx.fill()
+
+  // 2. Subtle rim border
+  ctx.lineWidth = 1
+  ctx.strokeStyle = isNight
+    ? 'rgba(255, 76, 68, 0.36)'
+    : (layout === 'liquid_glass' ? 'rgba(160, 214, 255, 0.28)' : 'rgba(255, 255, 255, 0.16)')
+  ctx.stroke()
+
+  // 3. Crisp top specular catch hairline (no clip, no gradient)
+  ctx.lineWidth = 1
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = isNight
+    ? 'rgba(255, 110, 100, 0.34)'
+    : 'rgba(255, 255, 255, 0.26)'
+  ctx.beginPath()
+  ctx.moveTo(22, 2)
+  ctx.lineTo(w - 22, 2)
+  ctx.stroke()
+}
+
+function sampleSpectrum(stops, t, alpha) {
+  const pos = clamp01(t) * (stops.length - 1)
+  const idx = Math.min(stops.length - 2, Math.floor(pos))
+  const f = pos - idx
+  const c0 = stops[idx], c1 = stops[idx + 1]
+  const r = Math.round(c0[0] + (c1[0] - c0[0]) * f)
+  const g = Math.round(c0[1] + (c1[1] - c0[1]) * f)
+  const b = Math.round(c0[2] + (c1[2] - c0[2]) * f)
+  if (typeof alpha === 'number' && alpha < 1) {
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')'
+  }
+  return 'rgb(' + r + ',' + g + ',' + b + ')'
+}
+
+// Exact 120-tick square racetrack perimeter with inward unit normals (390x450, r=86)
+function racetrackFrame(tNorm) {
+  const L = 8, T = 8, R = 382, B = 442, cr = 86
+  const halfTop = 195 - (L + cr)
+  const topW = R - L - 2 * cr
+  const sideH = B - T - 2 * cr
+  const arcLen = (Math.PI / 2) * cr
+  const total = 2 * topW + 2 * sideH + 4 * arcLen
+  let d = (tNorm % 1) * total
+  if (d < 0) d += total
+  if (d < halfTop) return { x: 195 + d, y: T, nx: 0, ny: 1 }
+  d -= halfTop
+  if (d < arcLen) {
+    const a = -Math.PI / 2 + d / cr
+    return { x: R - cr + Math.cos(a) * cr, y: T + cr + Math.sin(a) * cr, nx: -Math.cos(a), ny: -Math.sin(a) }
+  }
+  d -= arcLen
+  if (d < sideH) return { x: R, y: T + cr + d, nx: -1, ny: 0 }
+  d -= sideH
+  if (d < arcLen) {
+    const a = d / cr
+    return { x: R - cr + Math.cos(a) * cr, y: B - cr + Math.sin(a) * cr, nx: -Math.cos(a), ny: -Math.sin(a) }
+  }
+  d -= arcLen
+  if (d < topW) return { x: R - cr - d, y: B, nx: 0, ny: -1 }
+  d -= topW
+  if (d < arcLen) {
+    const a = Math.PI / 2 + d / cr
+    return { x: L + cr + Math.cos(a) * cr, y: B - cr + Math.sin(a) * cr, nx: -Math.cos(a), ny: -Math.sin(a) }
+  }
+  d -= arcLen
+  if (d < sideH) return { x: L, y: B - cr - d, nx: 1, ny: 0 }
+  d -= sideH
+  if (d < arcLen) {
+    const a = Math.PI + d / cr
+    return { x: L + cr + Math.cos(a) * cr, y: T + cr + Math.sin(a) * cr, nx: -Math.cos(a), ny: -Math.sin(a) }
+  }
+  d -= arcLen
+  return { x: L + cr + d, y: T, nx: 0, ny: 1 }
+}
+
+// Exact 76-tick V2-A / V2-B curved side ruler perimeter (bottom -> top)
+function sideRulerPoint(side, t) {
+  const L = 8, T = 8, R = 382, B = 442, cr = 86
+  const x0 = L + cr, y0 = T + cr, x1 = R - cr, y1 = B - cr
+  const arcRad = (62 * Math.PI) / 180
+  const arcLen = arcRad * cr
+  const straightLen = y1 - y0
+  const totalLen = 2 * arcLen + straightLen
+  let d = clamp01(t) * totalLen
+
+  if (side === 'left') {
+    if (d <= arcLen) {
+      const a = Math.PI - arcRad + d / cr
+      return { x: x0 + Math.cos(a) * cr, y: y1 + Math.sin(a) * cr, nx: -Math.cos(a), ny: -Math.sin(a) }
+    }
+    d -= arcLen
+    if (d <= straightLen) return { x: L, y: y1 - d, nx: 1, ny: 0 }
+    d -= straightLen
+    const a = Math.PI + d / cr
+    return { x: x0 + Math.cos(a) * cr, y: y0 + Math.sin(a) * cr, nx: -Math.cos(a), ny: -Math.sin(a) }
+  }
+  if (d <= arcLen) {
+    const a = arcRad - d / cr
+    return { x: x1 + Math.cos(a) * cr, y: y1 + Math.sin(a) * cr, nx: -Math.cos(a), ny: -Math.sin(a) }
+  }
+  d -= arcLen
+  if (d <= straightLen) return { x: R, y: y1 - d, nx: -1, ny: 0 }
+  d -= straightLen
+  const a = -d / cr
+  return { x: x1 + Math.cos(a) * cr, y: y0 + Math.sin(a) * cr, nx: -Math.cos(a), ny: -Math.sin(a) }
+}
+
+function heartDataType() {
+  const type = health.DATA_TYPES && health.DATA_TYPES.HEART_RATE
+  return type == null ? 0 : type
+}
+
+function displayMetric(value, suffix = '') {
+  return value == null ? '—' : String(value) + suffix
+}
+
+function extractHrSample(raw, type, inheritedTs = 0) {
+  if (Array.isArray(raw)) {
+    let latest = null
+    for (let i = 0; i < raw.length; i++) {
+      const sample = extractHrSample(raw[i], type, inheritedTs)
+      if (sample && (!latest || sample.ts >= latest.ts)) latest = sample
+    }
+    return latest
+  }
+  if (raw && typeof raw === 'object') {
+    if (raw.dataType != null && String(raw.dataType) !== String(type)) return null
+    const ts = Number(raw.timestamp || raw.timeStamp || raw.time || raw.endTime || raw.startTime) || inheritedTs
+    const keys = ['heartRate', 'hr', 'bpm', 'lastValue', 'value', 'val']
+    const nested = keys.concat(['data', 'samples', 'list', 'records'])
+    for (let i = 0; i < nested.length; i++) {
+      const sample = extractHrSample(raw[nested[i]], type, ts)
+      if (sample) return sample
+    }
+    return null
+  }
+  const value = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN
+  const valid = value >= 30 && value <= 240
+  return valid ? { value: Math.round(value), ts: inheritedTs } : null
+}
+
+function finiteMetric(raw) {
+  if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) return null
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : null
+}
+
+function weatherGlyphKind(raw) {
+  if (typeof raw !== 'string') return ''
+  if (raw.indexOf('雨') !== -1) return 'rain'
+  if (raw.indexOf('多云') !== -1) return 'partly'
+  if (raw.indexOf('阴') !== -1) return 'cloudy'
+  if (raw.indexOf('晴') !== -1) return 'sun'
+  return ''
+}
+
+function cityClock(now, zone, fallbackOffset) {
+  const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes()
+  try {
+    const formatter = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    const match = formatter.format(now).match(/^(\d{2}):(\d{2})$/)
+    if (match) {
+      const hour = Number(match[1]) % 24
+      const minute = Number(match[2])
+      const diff = hour * 60 + minute - utcMinutes
+      const offset = ((diff + 720 + 1440) % 1440 - 720) / 60
+      return { hour, minute, offset }
+    }
+  } catch (e) {}
+  const date = new Date(now.getTime() + fallbackOffset * 3600000)
+  return { hour: date.getUTCHours(), minute: date.getUTCMinutes(), offset: fallbackOffset }
+}
+
+function getDietMacros(diet) {
+  if (!diet) return { carbs: 0, protein: 0, fat: 0 }
+  const m = diet.macros
+  const carbs = m && m.carbs ? Number(m.carbs.g || 0) : Number(diet.carbsG || 0)
+  const protein = m && m.protein ? Number(m.protein.g || 0) : Number(diet.proteinG || 0)
+  const fat = m && m.fat ? Number(m.fat.g || 0) : Number(diet.fatG || 0)
+  return {
+    carbs: Math.max(0, Math.round(carbs)),
+    protein: Math.max(0, Math.round(protein)),
+    fat: Math.max(0, Math.round(fat)),
+  }
+}
+
+export default {
+  data() {
+    const cfg = defaultConfig()
+    const pal = PALETTES[cfg.themeId] || PALETTES.white
+    return {
+      isAod: false,
+      secondsFrameOpacity: 0,
+      secondsBeadVisible: false,
+      isNightFlag: false,
+      cfg: cfg,
+      layout: cfg.layout,
+      bezel: cfg.bezel,
+      showRulers: cfg.bezel === 'v2a' || cfg.bezel === 'v2b',
+      isTallTime: false,
+      showMidCard: true,
+      showBottomRings: true,
+      isGlassSurface: true,
+
+      cTop: '#FFFFFF',
+      cPri: pal.accent,
+      cPriGlow: rgbaHex(pal.accent, 0.42),
+      secAnchorColor: '#64D2FF',
+      secBeadColor: '#FFFFFF',
+      cRulerTitle: '#98989F',
+      rulerLTitle: '空气',
+      rulerRTitle: '紫外',
+      rulerLStatus: '—',
+      rulerRStatus: '—',
+      cSec: pal.secondary,
+      cDate: '#E5E5EA',
+      cMuted: pal.muted,
+
+      dateTop: 40,
+      timeTop: 68,
+      stdDigH: 90,
+      infoDateLeft: 56,
+      infoWkTop: 50,
+      infoDayTop: 74,
+      hRowTop: 90,
+      mRowTop: 90,
+      midLeft: 48,
+      midW: 294,
+      midTop: 173,
+      ringsTop: 300,
+      ringLeft0: 38,
+      ringLeft2: 260,
+      tallSubText: '',
+      fluxSummary: '— · — · —',
+
+      dateText: '12月4日 周五',
+      infoWeek: '周五',
+      infoDay: '4',
+
+      h1Src: '/assets/s/std/white/d1.png',
+      h2Src: '/assets/s/std/white/d0.png',
+      colSrc: '/assets/s/std/white/dc.png',
+      m1Src: '/assets/s/std/white/d0.png',
+      m2Src: '/assets/s/std/white/d9.png',
+      aodH1Src: '/assets/s/std/aod/d1.png',
+      aodH2Src: '/assets/s/std/aod/d0.png',
+      aodM1Src: '/assets/s/std/aod/d0.png',
+      aodM2Src: '/assets/s/std/aod/d9.png',
+      h1X: 80, h1W: 58,
+      h2X: 136, h2W: 58,
+      colX: 194, colW: 20,
+      m1X: 214, m1W: 58,
+      m2X: 270, m2W: 58,
+
+      secX: 191,
+      secY: 4,
+      secGlowX: 187,
+      secGlowY: 0,
+
+      midShowActionBtns: false,
+      isLiveTakeover: false,
+      stackCount: 1,
+
+      diagMsg: '',
+      diagColor: '#8E8E93',
+    }
+  },
+
+  onInit() {
+    this._subs = []
+    this._hidden = false
+    this._ready = false
+    this._arcCache = {}
+    this._rulerCache = {}
+    this._midCache = ''
+    this._secCache = ''
+    this._secDirtyStrips = {}
+    this._lastMinKey = ''
+    this._stackIdx = 0
+
+    this._batPct = null
+    this._hr = null
+    this._hrHist = []
+    this._hrMin = null
+    this._hrMax = null
+    this._hrEpoch = 0
+    this._tempCur = null
+    this._tempLo = null
+    this._tempHi = null
+    this._tempPct = 0
+    this._weatherCond = ''
+    this._aqiVal = null
+    this._aqiText = '—'
+    this._aqiRatio = 0
+    this._uvVal = null
+    this._uvText = '—'
+    this._uvRatio = 0
+    this._isNightWeather = false
+    this._hourly5 = []
+
+    this._steps = null
+    this._kcalAct = null
+    this._exMin = null
+    this._standHr = null
+
+    this._diet = null
+    this._cardData = {}
+    this._live = null
+
+    this._pomoRunning = false
+    this._pomoLeftSec = 1500
+    this._pomoTimer = null
+    this._pomoEndsAt = 0
+    this._secTimer = null
+    this._secLoopGeneration = 0
+    this._screenAwake = false
+    this._linkTimer = null
+    this._diagTimer = null
+    this._hrSession = null
+    this._hrRequest = 0
+    this._lastHrListen = 0
+    this._lastHrFetch = 0
+    this._manualSyncUntil = 0
+    this._configLoadGeneration = 0
+
+    this.loadLocalPersisted()
+    this.refreshTime(true)
+    this.refreshBattery()
+    this.initWeather()
+    this.initTodayActivity()
+    this.refreshHeartRate(false)
+
+    this.sub('usual.event.TIME_TICK', () => {
+      this.refreshTime(false)
+      this.refreshHeartRate(false)
+      if (this.cfg.nightMode === 'auto') this.applyConfigVisuals(false)
+      this.refreshViewData()
+      this.redrawMidCard(false)
+    })
+    this.sub('usual.event.DATE_CHANGED', () => {
+      this.refreshTime(true)
+      this.refreshViewData()
+      this.redrawAll(false)
+    })
+    this.sub('usual.event.BATTERY_CHANGED', () => { this.refreshBattery() })
+    this.sub('usual.event.SCREEN_AOD', () => { this.enterAod() })
+    this.sub('usual.event.SCREEN_PRE_ON', () => { this.prepareWakeClock() })
+    this.sub('usual.event.SCREEN_ON', () => { this.onScreenOn() })
+    this.sub('usual.event.SCREEN_OFF', () => { this.onScreenOff() })
+    this.sub(CONFIG_EVENT, (e) => {
+      const p = e && e.params
+      if (p && p.config) {
+        this._configLoadGeneration++
+        this.cfg = sanitizeConfig(p.config)
+        this._stackIdx = 0
+        this.applyConfigVisuals(true)
+      } else {
+        this.loadLocalPersisted()
+      }
+    })
+  },
+
+  onReady() {
+    this._ready = true
+    this.applyConfigVisuals(true)
+    this.refreshViewData()
+    this.redrawAll(true)
+    this.scheduleStudioLink()
+    this.updateSecondLoop()
+  },
+
+  onShow() { this.resumeScreen() },
+  onHide() { this.suspendScreen() },
+  onScreenAod() { this.enterAod() },
+  onScreenOn() { this.resumeScreen(true) },
+  onScreenOff() { this.suspendScreen() },
+
+  suspendScreen() {
+    this._screenAwake = false
+    this._hidden = true
+    this.invalidateSecondsFrame()
+    this._hrRequest++
+    this.stopOneShotHr()
+    this.stopPomoTimer()
+  },
+
+  enterAod() {
+    this.suspendScreen()
+    this.isAod = true
+    this.refreshTime(true)
+  },
+
+  prepareWakeClock() {
+    const now = this._overrideNow || new Date()
+    this.refreshTime(false, now)
+    if (this.bezel === 'seconds') this.positionSecondBead(racetrackFrame(now.getSeconds() / 60))
+  },
+
+  resumeScreen(syncClock) {
+    if (this._screenAwake && !this._hidden && !this.isAod) {
+      // SCREEN_ON may follow onShow across a second/minute boundary.
+      if (syncClock) this.refreshScreenClock()
+      return
+    }
+    const now = this._overrideNow || new Date()
+    this._screenAwake = true
+    this._hidden = false
+    this.isAod = false
+    this.updateSecondLoop(now)
+    this.resumePomoTimer()
+    this.refreshViewData()
+    this.redrawWidgets(false)
+    this.loadLocalPersisted()
+    this.refreshBattery()
+    this.refreshWeather()
+    this.readStoredActivity()
+    this.refreshHeartRate(false)
+    this.scheduleStudioLink()
+  },
+
+  onDestroy() {
+    this._configLoadGeneration++
+    this._hrRequest++
+    this.stopOneShotHr()
+    this.stopSecondLoop()
+    this.stopPomoTimer()
+    if (this._diagTimer) { clearTimeout(this._diagTimer); this._diagTimer = null }
+    if (this._linkTimer) { clearTimeout(this._linkTimer); this._linkTimer = null }
+    if (this._redrawDelayTimer) { clearTimeout(this._redrawDelayTimer); this._redrawDelayTimer = null }
+    disconnectStudioLink()
+    try {
+      for (let i = 0; i < this._subs.length; i++) event.unsubscribe({ id: this._subs[i] })
+    } catch (e) {}
+    this._subs = []
+  },
+
+  sub(name, cb) {
+    try {
+      const id = event.subscribe({ eventName: name, callback: cb })
+      if (typeof id === 'number') this._subs.push(id)
+    } catch (e) {}
+  },
+
+  flashDiag(msg, color) {
+    this.diagMsg = msg || ''
+    this.diagColor = color || this.cPri
+    if (this._diagTimer) clearTimeout(this._diagTimer)
+    this._diagTimer = setTimeout(() => {
+      this._diagTimer = null
+      this.diagMsg = ''
+      this.diagColor = this.cMuted
+    }, 2600)
+  },
+
+  loadLocalPersisted() {
+    if (this._configSaving) return
+    const generation = ++this._configLoadGeneration
+    loadStudioConfig(storage, (loaded) => {
+      if (generation !== this._configLoadGeneration) return
+      this.cfg = loaded
+      this.applyConfigVisuals(true)
+    })
+  },
+
+  isNightActive() {
+    if (this.cfg.nightMode === 'on') return true
+    if (this.cfg.nightMode === 'off') return false
+    const h = new Date().getHours()
+    return h >= 22 || h < 6
+  },
+
+  activePalette() {
+    if (this.isNightActive()) return PALETTES.red
+    return PALETTES[this.cfg.themeId] || PALETTES.white
+  },
+
+  applyConfigVisuals(forceRedraw) {
+    const c = this.cfg
+    const pal = this.activePalette()
+    const isNight = this.isNightActive()
+    const isMulti = !isNight && c.colorMode === 'multi' && pal.multiColor
+
+    this.isNightFlag = isNight
+    this.layout = c.layout
+    this.bezel = c.bezel
+    this.isTallTime = c.layout === 'ultra_tall' || c.layout === 'flux'
+    this.showMidCard = c.layout !== 'ultra_tall' && c.layout !== 'flux'
+    this.showBottomRings = c.layout !== 'flux'
+    this.showRulers = (c.bezel === 'v2a' || c.bezel === 'v2b') && c.layout !== 'flux'
+    this.isGlassSurface = c.cardSurface !== 'solid'
+
+    this.cTop = isNight
+      ? '#FF3B30'
+      : (c.themeId === 'sand'
+          ? '#EED7AE'
+          : (c.themeId === 'orange'
+              ? '#FF7D3B'
+              : (c.themeId === 'starlight' ? '#EFEBE2' : '#FFFFFF')))
+    this.cPri = isNight ? '#FF3B30' : (c.accent || pal.accent)
+    this.cPriGlow = rgbaHex(this.cPri, 0.42)
+    this.secAnchorColor = isNight ? '#FF3B30' : (c.layout === 'liquid_glass' ? '#64D2FF' : '#FF3B30')
+    this.secBeadColor = isNight ? '#FF3B30' : '#FFFFFF'
+    this.cRulerTitle = isNight ? '#B83028' : '#98989F'
+    this.cSec = pal.secondary
+    this.cDate = isNight ? '#FF3B30' : (c.themeId === 'white' ? '#E5E5EA' : pal.secondary)
+    this.cMuted = pal.muted
+
+    const isCompass = c.bezel === 'compass'
+    const isInfo = c.layout === 'infograph'
+    const inset = this.showRulers || isCompass
+    this.dateTop = c.layout === 'flux' ? 22 : (isCompass ? 50 : 40)
+    this.timeTop = isInfo ? (inset ? 50 : 46) : (isCompass ? 74 : 68)
+    this.stdDigH = isInfo ? 72 : 90
+    this.infoDateLeft = inset ? 58 : 44
+    this.infoWkTop = inset ? 48 : 44
+    this.infoDayTop = inset ? 72 : 68
+    this.hRowTop = c.layout === 'flux' ? 46 : (isCompass ? 96 : 90)
+    this.mRowTop = c.layout === 'flux' ? 206 : (isCompass ? 96 : 90)
+
+    if (isInfo) {
+      this.midLeft = this.showRulers ? 48 : (isCompass ? 46 : 32)
+      this.midW = this.showRulers ? 294 : (isCompass ? 298 : 326)
+      this.midTop = 156
+      this.ringsTop = 290
+    } else {
+      this.midLeft = this.showRulers ? 48 : (isCompass ? 46 : 34)
+      this.midW = this.showRulers ? 294 : (isCompass ? 298 : 322)
+      this.midTop = 173
+      this.ringsTop = c.layout === 'ultra_tall' ? (c.bottomSlot === 'diet' ? 292 : 298) : 300
+    }
+    this.ringLeft0 = this.showRulers ? 38 : 32
+    this.ringLeft2 = this.showRulers ? 260 : 266
+
+    this._isMulti = isMulti
+    this.stackCount = (c.middleCards && c.middleCards.length) || 1
+    this.refreshTime(true)
+    this.refreshViewData()
+    this.updateSecondLoop()
+    if (forceRedraw && this._ready) {
+      this.redrawAll(true)
+      if (this._redrawDelayTimer) clearTimeout(this._redrawDelayTimer)
+      this._redrawDelayTimer = setTimeout(() => {
+        this._redrawDelayTimer = null
+        if (this._ready && !this._hidden && !this.isAod) this.redrawAll(true)
+      }, 90)
+    }
+  },
+
+  refreshTime(forceDigits, sampledTime) {
+    const now = sampledTime || this._overrideNow || new Date()
+    const week = CN_WEEK[now.getDay()]
+    const day = String(now.getDate())
+    const dStr = (now.getMonth() + 1) + '月' + day + '日 ' + week
+    if (this.dateText !== dStr) this.dateText = dStr
+    if (this.infoWeek !== week) this.infoWeek = week
+    if (this.infoDay !== day) this.infoDay = day
+
+    const pal = this.activePalette()
+    const hh = pad2(now.getHours())
+    const mm = pad2(now.getMinutes())
+    const isInfo = this.layout === 'infograph'
+    const smDir = (pal.digitDir === 'glass' || pal.digitDir === 'red') ? pal.digitDir : 'white'
+    const folder = this.isTallTime
+      ? ('tall/' + pal.tallDir)
+      : (isInfo ? ('sm/' + smDir) : ('std/' + pal.digitDir))
+    const minKey = this.layout + '|' + folder + '|' + hh + mm + '|' + (this.showRulers ? 1 : 0)
+    if (!forceDigits && this._lastMinKey === minKey) return
+    this._lastMinKey = minKey
+
+    if (this.layout === 'flux') {
+      const dw = (ch) => (ch === '1' ? 36 : 54)
+      const w1 = dw(hh[0]), w2 = dw(hh[1]), w3 = dw(mm[0]), w4 = dw(mm[1])
+      const topTotal = w1 + 2 + w2
+      const botTotal = w3 + 2 + w4
+      const tCur = Math.round((390 - topTotal) / 2)
+      const bCur = Math.round((390 - botTotal) / 2)
+      this.h1X = tCur; this.h1W = w1
+      this.h2X = tCur + w1 + 2; this.h2W = w2
+      this.colX = 184; this.colW = 0
+      this.m1X = bCur; this.m1W = w3
+      this.m2X = bCur + w3 + 2; this.m2W = w4
+    } else if (isInfo) {
+      const dw = (ch) => (ch === '1' ? 32 : 44)
+      const w1 = dw(hh[0]), w2 = dw(hh[1]), wc = 16, w3 = dw(mm[0]), w4 = dw(mm[1])
+      const totalW = w1 - 1 + w2 + wc + w3 - 1 + w4
+      const centerX = (this.showRulers || this.bezel === 'compass') ? 248 : 244
+      let cur = Math.round(centerX - totalW / 2)
+      this.h1X = cur; this.h1W = w1; cur += w1 - 1
+      this.h2X = cur; this.h2W = w2; cur += w2
+      this.colX = cur; this.colW = wc; cur += wc
+      this.m1X = cur; this.m1W = w3; cur += w3 - 1
+      this.m2X = cur; this.m2W = w4
+    } else {
+      const wOne = this.isTallTime ? 36 : 40
+      const wNorm = this.isTallTime ? 54 : 58
+      const wc = this.isTallTime ? 22 : 20
+      const pairGap = this.isTallTime ? -2 : -1
+      const dw = (ch) => (ch === '1' ? wOne : wNorm)
+      const w1 = dw(hh[0]), w2 = dw(hh[1]), w3 = dw(mm[0]), w4 = dw(mm[1])
+      const totalW = w1 + pairGap + w2 + wc + w3 + pairGap + w4
+      let cur = Math.round((390 - totalW) / 2)
+      this.h1X = cur; this.h1W = w1; cur += w1 + pairGap
+      this.h2X = cur; this.h2W = w2; cur += w2
+      this.colX = cur; this.colW = wc; cur += wc
+      this.m1X = cur; this.m1W = w3; cur += w3 + pairGap
+      this.m2X = cur; this.m2W = w4
+    }
+
+    const base = '/assets/s/' + folder + '/d'
+    this.h1Src = base + hh[0] + '.png'
+    this.h2Src = base + hh[1] + '.png'
+    this.colSrc = base + 'c.png'
+    this.m1Src = base + mm[0] + '.png'
+    this.m2Src = base + mm[1] + '.png'
+
+    const aodBase = '/assets/s/' + (this.isTallTime ? 'tall/aod/d' : 'std/aod/d')
+    this.aodH1Src = aodBase + hh[0] + '.png'
+    this.aodH2Src = aodBase + hh[1] + '.png'
+    this.aodM1Src = aodBase + mm[0] + '.png'
+    this.aodM2Src = aodBase + mm[1] + '.png'
+  },
+
+  refreshScreenClock(sampledTime, forceTrail) {
+    const now = sampledTime || this._overrideNow || new Date()
+    this.refreshTime(false, now)
+    this.redrawSecBezel(forceTrail, now)
+  },
+
+  updateSecondLoop(initialTime) {
+    if (this.isAod || this._hidden || this.bezel !== 'seconds') {
+      this.invalidateSecondsFrame()
+      if (initialTime) this.refreshTime(false, initialTime)
+      return
+    }
+    this.stopSecondLoop()
+    const generation = this._secLoopGeneration
+    let retries = 0
+    const tick = (sampledTime) => {
+      if (generation !== this._secLoopGeneration) return
+      this._secTimer = null
+      if (this.isAod || this._hidden || this.bezel !== 'seconds') return
+      const now = sampledTime || this._overrideNow || new Date()
+      this.refreshScreenClock(now)
+      // Align to the wall clock even when painting takes us past a second boundary.
+      const boundary = now.getTime() + 1000 - now.getMilliseconds()
+      const afterPaint = this._overrideNow ? now.getTime() : Date.now()
+      const ms = Math.max(0, Math.min(1000, boundary - afterPaint))
+      const delay = this.secondsFrameOpacity === 0 && retries++ < 3 ? Math.min(80, ms) : ms
+      this._secTimer = setTimeout(() => tick(), delay)
+    }
+    tick(initialTime)
+  },
+
+  positionSecondBead(head) {
+    const x = Math.round(head.x - 3)
+    const y = Math.round(head.y - 3)
+    if (this.secX !== x) this.secX = x
+    if (this.secY !== y) this.secY = y
+  },
+
+  redrawSecBezel(force, now) {
+    if (this.isAod || this._hidden || this.bezel !== 'seconds') return
+    const sec = now.getSeconds()
+    const isNight = this.isNightActive()
+    const totalTicks = 120
+    const curPos = (sec / 60) * totalTicks
+    const head = racetrackFrame((curPos / totalTicks) % 1)
+    this.positionSecondBead(head)
+    const beadColor = isNight ? '#FF3B30' : '#FFFFFF'
+    if (this.secBeadColor !== beadColor) this.secBeadColor = beadColor
+    if (!this.secondsBeadVisible) this.secondsBeadVisible = true
+    if (!this._ready) return
+
+    force = force || this.secondsFrameOpacity === 0
+    const sweepCol = isNight ? '#FF3B30' : (this.cPri || '#FF6B1A')
+    const key = [sec, sweepCol, isNight ? 1 : 0, this.layout].join('|')
+    if (!force && this._secCache === key) return
+
+    const strips = [
+      { id: 'secTop', x: 0, y: 0, w: 390, h: 112 },
+      { id: 'secBot', x: 0, y: 338, w: 390, h: 112 },
+      { id: 'secL', x: 0, y: 112, w: 32, h: 226 },
+      { id: 'secR', x: 358, y: 112, w: 32, h: 226 },
+    ]
+    const trailTicks = 14
+
+    // Precompute trailing wake ticks + sweeping head (direct local coords, ZERO ctx.save/translate)
+    const wakeSamples = []
+    for (let k = 0; k <= trailTicks; k++) {
+      const idx = ((Math.floor(curPos) - k) % totalTicks + totalTicks) % totalTicks
+      let back = curPos - idx
+      if (back < 0) back += totalTicks
+      if (back > trailTicks) continue
+      const wakeP = Math.pow(1 - back / trailTicks, 1.7)
+      if (wakeP <= 0.05) continue
+      const pt = racetrackFrame(idx / totalTicks)
+      const isMajor = idx % 10 === 0
+      const isSec = idx % 2 === 0
+      const len = (isMajor ? 12 : (isSec ? 8 : 5)) + (isMajor ? 2.5 : 3) * wakeP
+      const lw = (isMajor ? 2 : 1.3) + 0.7 * wakeP
+      const col = wakeP > 0.85 ? '#FFFFFF' : rgbaHex(sweepCol, 0.35 + wakeP * 0.65)
+      wakeSamples.push({ x1: pt.x, y1: pt.y, x2: pt.x + pt.nx * len, y2: pt.y + pt.ny * len, lw, col })
+    }
+
+    const filSegs = []
+    const segSteps = 16
+    for (let s = 0; s < segSteps; s++) {
+      const u0 = s / segSteps, u1 = (s + 1) / segSteps
+      const t0 = ((curPos - (1 - u0) * trailTicks) / totalTicks + 1) % 1
+      const t1 = ((curPos - (1 - u1) * trailTicks) / totalTicks + 1) % 1
+      const p0 = racetrackFrame(t0), p1 = racetrackFrame(t1)
+      filSegs.push({
+        x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y,
+        lw: 1.4 + u1 * 1.6,
+        col: rgbaHex(sweepCol, Math.pow(u1, 2.0) * 0.72),
+      })
+    }
+
+    const hitStrip = (st, x, y) => (x >= st.x - 22 && x <= st.x + st.w + 22 && y >= st.y - 22 && y <= st.y + st.h + 22)
+    let complete = true
+
+    for (let si = 0; si < strips.length; si++) {
+      const st = strips[si]
+      const ox = st.x, oy = st.y
+      let hasActive = hitStrip(st, head.x, head.y)
+      if (!hasActive) {
+        for (let k = 0; k < wakeSamples.length; k++) {
+          if (hitStrip(st, wakeSamples[k].x1, wakeSamples[k].y1)) { hasActive = true; break }
+        }
+      }
+      const wasDirty = !!this._secDirtyStrips[st.id]
+      if (!force && !hasActive && !wasDirty) continue
+
+      try {
+        const el = this.$element(st.id)
+        if (!el || typeof el.getContext !== 'function') { complete = false; continue }
+        const ctx = el.getContext('2d')
+        if (!ctx) { complete = false; continue }
+        if (el.width !== st.w) { el.width = st.w; el.height = st.h }
+        ctx.clearRect(0, 0, st.w, st.h)
+
+        if (!hasActive) {
+          this._secDirtyStrips[st.id] = false
+          continue
+        }
+
+        ctx.lineCap = 'round'
+
+        for (let s = 0; s < filSegs.length; s++) {
+          const sg = filSegs[s]
+          if (!hitStrip(st, sg.x1, sg.y1) && !hitStrip(st, sg.x2, sg.y2)) continue
+          ctx.strokeStyle = sg.col; ctx.lineWidth = sg.lw
+          ctx.beginPath(); ctx.moveTo(sg.x1 - ox, sg.y1 - oy); ctx.lineTo(sg.x2 - ox, sg.y2 - oy); ctx.stroke()
+        }
+
+        for (let k = 0; k < wakeSamples.length; k++) {
+          const wk = wakeSamples[k]
+          if (!hitStrip(st, wk.x1, wk.y1)) continue
+          ctx.strokeStyle = wk.col; ctx.lineWidth = wk.lw
+          ctx.beginPath(); ctx.moveTo(wk.x1 - ox, wk.y1 - oy); ctx.lineTo(wk.x2 - ox, wk.y2 - oy); ctx.stroke()
+        }
+
+        if (hitStrip(st, head.x, head.y)) {
+          const hx = head.x - ox, hy = head.y - oy
+          ctx.strokeStyle = rgbaHex(sweepCol, 0.36); ctx.lineWidth = 6
+          ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + head.nx * 17, hy + head.ny * 17); ctx.stroke()
+          ctx.strokeStyle = sweepCol; ctx.lineWidth = 3
+          ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + head.nx * 16, hy + head.ny * 16); ctx.stroke()
+          ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4
+          ctx.beginPath(); ctx.moveTo(hx + head.nx, hy + head.ny); ctx.lineTo(hx + head.nx * 14, hy + head.ny * 14); ctx.stroke()
+          ctx.beginPath(); ctx.arc(hx, hy, 4.4, 0, Math.PI * 2); ctx.fillStyle = rgbaHex(sweepCol, 0.45); ctx.fill()
+          ctx.beginPath(); ctx.arc(hx, hy, 2.2, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+        }
+
+        this._secDirtyStrips[st.id] = true
+      } catch (e) { complete = false }
+    }
+
+    if (complete) {
+      this._secCache = key
+      this.secondsFrameOpacity = 1
+    } else {
+      this.secondsFrameOpacity = 0
+    }
+  },
+
+  invalidateSecondsFrame() {
+    this.stopSecondLoop()
+    this.secondsFrameOpacity = 0
+    this.secondsBeadVisible = false
+    this._secCache = ''
+  },
+
+  stopSecondLoop() {
+    this._secLoopGeneration++
+    if (this._secTimer) { clearTimeout(this._secTimer); this._secTimer = null }
+  },
+
+  refreshBattery() {
+    const apply = (res, fractional) => {
+      if (!res || !Number.isFinite(res.level)) return
+      const pct = fractional && res.level <= 1 ? res.level * 100 : res.level
+      this._batPct = Math.max(0, Math.min(100, Math.round(pct)))
+      this.refreshViewData()
+      this.redrawRulers(false)
+      this.redrawRings(false)
+    }
+    try {
+      if (typeof battery.getStatus === 'function') battery.getStatus({ success: (res) => apply(res, true) })
+      else if (typeof battery.getStatusSync === 'function') apply(battery.getStatusSync(), true)
+      else if (typeof battery.getInfo === 'function') battery.getInfo({ success: (res) => apply(res, false) })
+    } catch (e) {}
+  },
+
+  initWeather() {
+    this.refreshWeather()
+    this.sub('event.weather.UPDATE', () => { this.refreshWeather() })
+    try { event.publish({ eventName: 'usual.event.WEATHER_GET', options: { params: {}, permissions: ['all'] } }) } catch (e) {}
+  },
+
+  refreshWeather() {
+    let w = null
+    try {
+      if (typeof storage.getSync === 'function') {
+        w = storage.getSync({ key: 'weather.WEATHER_INFO_G', global: true })
+        if (typeof w === 'string') {
+          try { w = JSON.parse(w) } catch (e) { w = null }
+        }
+      }
+    } catch (e) { w = null }
+
+    if (w && typeof w === 'object') {
+      const cur = finiteMetric(w.CURRENT_TEMPERATURE)
+      const lo = finiteMetric(w.LOWEST_TEMPERATURE)
+      const hi = finiteMetric(w.HIGHEST_TEMPERATURE)
+      this._tempCur = cur == null ? null : Math.round(cur)
+      this._tempLo = lo == null ? null : Math.round(lo)
+      this._tempHi = hi == null ? null : Math.round(hi)
+      this._tempPct = cur == null || lo == null || hi == null ? 0 : Math.round(clamp01((cur - lo) / Math.max(1, hi - lo)) * 100)
+      this._weatherCond = typeof w.WEATHER_TEXT === 'string' ? w.WEATHER_TEXT.slice(0, 4) : ''
+      this._hourly5 = Array.isArray(w.five_weather_arr) ? w.five_weather_arr.slice(0, 5) : []
+
+      this._aqiVal = null
+      this._aqiText = '—'
+      this._aqiRatio = 0
+      const airLevel = finiteMetric(w.AIR_QUALITY)
+      const aqi = finiteMetric(w.AIR_Q_VALUE)
+      if (airLevel !== 255 && aqi != null && aqi >= 0) {
+        this._aqiVal = Math.round(aqi)
+        this._aqiRatio = clamp01(aqi / 200)
+        this._aqiText = aqi <= 50 ? '优' : (aqi <= 100 ? '良' : (aqi <= 150 ? '轻度' : '较差'))
+      } else if (airLevel != null && airLevel >= 0 && airLevel <= 5) {
+        this._aqiRatio = clamp01(airLevel / 5)
+        this._aqiText = airLevel <= 1 ? '优' : (airLevel === 2 ? '良' : '污染')
+      }
+      const uv = finiteMetric(w.UV_RAYS)
+      this._uvVal = uv != null && uv >= 0 && uv <= 15 ? Math.round(uv) : null
+      this._isNightWeather = w.DAY_OR_NIGHT === 0 && this._uvVal === 0
+      this._uvRatio = clamp01(this._uvVal / 12)
+      this._uvText = this._uvVal == null ? '—' : (this._isNightWeather ? '夜间' : (this._uvVal <= 2 ? '偏弱' : (this._uvVal <= 5 ? '适中' : '偏强')))
+    }
+    this.refreshViewData()
+    this.redrawAll(false)
+  },
+
+  initTodayActivity() {
+    this.readStoredActivity()
+    this.sub('usual.event.TODAY_DATA_CHANGE', (e) => { this.readTodayActivity(e && e.params) })
+  },
+
+  readStoredActivity() {
+    try {
+      if (typeof storage.getSync === 'function') {
+        this.readTodayActivity(storage.getSync({ key: 'todayActivity.CURRENT_DATA', global: true }))
+      }
+    } catch (e) {}
+  },
+
+  readTodayActivity(raw) {
+    if (!raw) return
+    let obj = raw
+    if (typeof obj === 'string') {
+      try { obj = JSON.parse(obj) } catch (e) { return }
+    }
+    if (!obj) return
+    const kcal = finiteMetric(obj.calorie_value)
+    const steps = finiteMetric(obj.step_value)
+    const exercise = finiteMetric(obj.sport_time)
+    const stand = finiteMetric(obj.stand_hours)
+    if (kcal != null && kcal >= 0) this._kcalAct = Math.round(kcal / 1000)
+    if (steps != null && steps >= 0) this._steps = Math.round(steps)
+    if (exercise != null && exercise >= 0) this._exMin = Math.round(exercise / 60)
+    if (stand != null && stand >= 0) this._standHr = Math.round(stand)
+    this.refreshViewData()
+    this.redrawAll(false)
+  },
+
+  setHeartRate(bpm, timestamp) {
+    if (!Number.isFinite(bpm) || bpm < 30 || bpm > 240) return
+    const epoch = timestamp > 0 && timestamp < 1e12 ? timestamp * 1000 : timestamp || 0
+    if (epoch && epoch < this._hrEpoch) return
+    if (bpm === this._hr && (!epoch || epoch === this._hrEpoch)) return
+    if (epoch) this._hrEpoch = epoch
+    this._hr = bpm
+    this._hrMin = this._hrMin == null ? bpm : Math.min(this._hrMin, bpm)
+    this._hrMax = this._hrMax == null ? bpm : Math.max(this._hrMax, bpm)
+    const norm = clamp01((bpm - 50) / 70)
+    this._hrHist = this._hrHist.slice(-21).concat([[Math.max(0.06, norm - 0.04), Math.max(0.06, Math.min(0.96, norm + 0.04))]])
+    this.refreshViewData()
+    this.redrawAll(false)
+  },
+
+  refreshHeartRate(force) {
+    if (this.isAod || this._hidden || this._hrSession) return
+    const now = Date.now()
+    if (!force && now - this._lastHrFetch < 60000) return
+    this._lastHrFetch = now
+    const request = ++this._hrRequest
+    const type = heartDataType()
+    const current = () => request === this._hrRequest && !this._hidden && !this.isAod
+    const fallback = () => {
+      if (!current() || (!force && (this._hr != null || now - this._lastHrListen < 300000))) return
+      this._lastHrListen = now
+      this.startOneShotHr(type)
+    }
+    try {
+      health.getRecentSamples({
+        dataTypes: [type],
+        success: (res) => {
+          if (!current()) return
+          const sample = extractHrSample(res, type)
+          if (sample) this.setHeartRate(sample.value, sample.ts)
+          else fallback()
+        },
+        fail: fallback,
+      })
+    } catch (e) { fallback() }
+  },
+
+  startOneShotHr(type) {
+    if (this._hrSession || this.isAod || this._hidden) return
+    const session = { type, timer: setTimeout(() => {
+      if (this._hrSession === session) this.stopOneShotHr()
+    }, 8000) }
+    this._hrSession = session
+    try {
+      health.subscribeSample({ dataType: type, callback: (raw) => {
+        if (this._hrSession !== session) return
+        const sample = extractHrSample(raw, type)
+        if (!sample) return
+        this.stopOneShotHr()
+        this.setHeartRate(sample.value, sample.ts)
+      }, fail: () => { if (this._hrSession === session) this.stopOneShotHr() } })
+    } catch (e) { this.stopOneShotHr() }
+  },
+
+  stopOneShotHr() {
+    const session = this._hrSession
+    if (!session) return
+    this._hrSession = null
+    clearTimeout(session.timer)
+    try { health.unsubscribeSample({ dataType: session.type }) } catch (e) {}
+  },
+
+  scheduleStudioLink(delay = 1200) {
+    if (this._linkTimer) return
+    this._linkTimer = setTimeout(() => {
+      this._linkTimer = null
+      connectStudioLink({
+        onConfig: (newCfg, done) => {
+          const generation = ++this._configLoadGeneration
+          this._configSaving = true
+          saveStudioConfig(storage, newCfg, (saved) => {
+            this._configSaving = false
+            if (!saved || generation !== this._configLoadGeneration) { done(false); return }
+            try {
+              this.cfg = newCfg
+              this._stackIdx = 0
+              this.applyConfigVisuals(true)
+              done(true)
+            } catch (e) { done(false) }
+          })
+        },
+        onDiet: (snap) => {
+          this._diet = snap
+          this.refreshViewData()
+          this.redrawAll(false)
+        },
+        onCardData: (data) => {
+          if (data) this._cardData = Object.assign({}, this._cardData, data)
+          this.refreshViewData()
+          this.redrawMidCard(true)
+        },
+        onLive: (liveObj) => {
+          this._live = liveObj
+          this.refreshViewData()
+          this.redrawMidCard(true)
+          return !this.isAod && !this._hidden && this._ready && this.showMidCard && this.isLiveTakeover
+        },
+        onStatus: (status) => {
+          if (Date.now() >= this._manualSyncUntil || this._hidden || this.isAod) return
+          this.flashDiag(getStudioLinkDiagnostic(), this.cPri)
+          if (status !== 'connecting' && status !== 'connected' && status !== 'requested') this._manualSyncUntil = 0
+        },
+      })
+    }, delay)
+  },
+
+  activeDietToday() {
+    const raw = this._diet
+    if (!raw || !raw.hasData) return null
+    if (isSnapshotToday(raw, this._overrideNow || new Date())) return raw
+    return {
+      hasData: true, consumed: 0, goal: raw.goal || 1800,
+      macros: { carbs: { g: 0, goalG: 200 }, protein: { g: 0, goalG: 120 }, fat: { g: 0, goalG: 60 } },
+    }
+  },
+
+  isLiveUrgentActive() {
+    if (!this._live || !this._live.active) return false
+    if (this._live.expiresAt && Date.now() > Number(this._live.expiresAt)) return false
+    return true
+  },
+
+  currentMidCardId() {
+    const cards = this.cfg.middleCards && this.cfg.middleCards.length > 0 ? this.cfg.middleCards : ['diet']
+    return cards[this._stackIdx % cards.length]
+  },
+
+  refreshViewData() {
+    const diet = this.activeDietToday()
+    const dCon = diet ? diet.consumed : 0
+    this.tallSubText = diet ? (diet.consumed + ' / ' + diet.goal + ' kcal') : '轻点同步饮食'
+    this.fluxSummary = displayMetric(this._tempCur, '°') + '  ·  ' + displayMetric(diet ? dCon : null, ' kcal') + '  ·  ' + displayMetric(this._batPct, '%')
+
+    const cards = this.cfg.middleCards && this.cfg.middleCards.length > 0 ? this.cfg.middleCards : ['diet']
+    const idx = this._stackIdx % cards.length
+    this.stackCount = cards.length
+
+    if (this.isLiveUrgentActive()) {
+      this.isLiveTakeover = true
+      this.midShowActionBtns = false
+    } else {
+      this.isLiveTakeover = false
+      const id = cards[idx]
+      this.midShowActionBtns = id === 'water' || id === 'pomodoro'
+    }
+
+    const ml = this.rulerMetric('left')
+    const mr = this.rulerMetric('right')
+    this.rulerLTitle = ml.title
+    this.rulerLStatus = ml.status
+    this.rulerRTitle = mr.title
+    this.rulerRStatus = mr.status
+  },
+
+  redrawAll(force) {
+    if (!this._ready || this.isAod || this._hidden) return
+    this.refreshScreenClock(null, force)
+    this.redrawWidgets(force)
+  },
+
+  redrawWidgets(force) {
+    this.redrawRulers(force)
+    this.redrawMidCard(force)
+    this.redrawRings(force)
+  },
+
+  rulerMetric(side) {
+    const key = side === 'left' ? this.cfg.leftRuler : this.cfg.rightRuler
+    if (key === 'aqi') return { title: '空气', status: this._aqiText, ratio: this._aqiRatio }
+    if (key === 'uv') return { title: this._isNightWeather ? '日照' : '紫外', status: this._uvText, ratio: this._uvRatio }
+    if (key === 'heart') return { title: '心率', status: displayMetric(this._hr), ratio: clamp01((this._hr - 40) / 140) }
+    if (key === 'calories') return { title: '千卡', status: displayMetric(this._kcalAct), ratio: clamp01(this._kcalAct / 500) }
+    if (key === 'steps') return { title: '步数', status: this._steps == null ? '—' : (this._steps / 1000).toFixed(1) + 'k', ratio: clamp01(this._steps / 8000) }
+    if (key === 'stand') return { title: '站立', status: displayMetric(this._standHr, 'h'), ratio: clamp01(this._standHr / 12) }
+    return { title: '电量', status: displayMetric(this._batPct, '%'), ratio: clamp01(this._batPct / 100) }
+  },
+
+  redrawRulers(force) {
+    if (!this._ready || this.isAod || this._hidden || !this.showRulers) return
+    this._drawOneRuler('rulerL', 'left', this.rulerMetric('left'), force)
+    this._drawOneRuler('rulerR', 'right', this.rulerMetric('right'), force)
+  },
+
+  _drawOneRuler(id, side, met, force) {
+    const count = 75
+    const act = Math.max(4, Math.min(count - 2, Math.round(clamp01(met.ratio) * count)))
+    const variant = this.bezel === 'v2b' ? 'v2b' : 'v2a'
+    const key = [variant, act, met.title, met.status, this.cPri].join('|')
+    if (!force && this._rulerCache[id] === key) return
+    try {
+      const el = this.$element(id)
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const w = 82, h = 450
+      if (el.width !== w) { el.width = w; el.height = h }
+      ctx.clearRect(0, 0, w, h)
+      const xOffset = side === 'right' ? 308 : 0
+      ctx.lineCap = 'round'
+
+      if (variant === 'v2a') {
+        for (let i = 0; i <= count; i++) {
+          const pt = sideRulerPoint(side, i / count)
+          const isS = i % 10 === 0
+          const isM = !isS && i % 5 === 0
+          const isP = i === act
+          const len = isP ? 16 : (isS ? 13.5 : (isM ? 9.5 : 6))
+          const lx = pt.x - xOffset
+          if (isP) {
+            ctx.beginPath()
+            ctx.moveTo(lx, pt.y)
+            ctx.lineTo(lx + pt.nx * (len + 2), pt.y + pt.ny * (len + 2))
+            ctx.strokeStyle = rgbaHex(this.cPri, 0.44)
+            ctx.lineWidth = 6.0
+            ctx.stroke()
+          }
+          ctx.beginPath()
+          ctx.moveTo(lx, pt.y)
+          ctx.lineTo(lx + pt.nx * len, pt.y + pt.ny * len)
+          ctx.strokeStyle = isP ? '#FFD4AD' : (i < act ? this.cPri : (isS ? '#6E6E74' : '#3E3E43'))
+          ctx.lineWidth = isP ? 2.6 : (isS ? 2.1 : (isM ? 1.5 : 1.05))
+          ctx.stroke()
+        }
+      } else {
+        for (let i = 0; i <= count; i++) {
+          const t = i / count
+          if (t > 0.18 && t < 0.82) continue
+          const pt = sideRulerPoint(side, t)
+          const isS = i % 10 === 0
+          const isM = !isS && i % 5 === 0
+          const len = isS ? 11.5 : (isM ? 8.0 : 5.0)
+          const lx = pt.x - xOffset
+          ctx.beginPath()
+          ctx.moveTo(lx, pt.y)
+          ctx.lineTo(lx + pt.nx * len, pt.y + pt.ny * len)
+          ctx.strokeStyle = isS ? '#868690' : (isM ? '#585862' : '#32323A')
+          ctx.lineWidth = isS ? 2.0 : (isM ? 1.45 : 1.0)
+          ctx.stroke()
+        }
+
+        const px = (side === 'left' ? 18 : 372) - xOffset
+        const yTop = 122, yBot = 328
+        const valY = yBot - Math.max(0.10, Math.min(0.90, clamp01(met.ratio))) * (yBot - yTop)
+
+        roundRectPath(ctx, px - 5.5, yTop, 11.0, yBot - yTop, 5.5)
+        ctx.fillStyle = '#181820'; ctx.fill()
+        ctx.lineWidth = 1.1; ctx.strokeStyle = '#44444F'; ctx.stroke()
+
+        roundRectPath(ctx, px - 4.3, 186, 8.6, 78, 2.0)
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.0
+        ctx.beginPath(); ctx.moveTo(px - 4.3, 186); ctx.lineTo(px + 4.3, 186); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(px - 4.3, 264); ctx.lineTo(px + 4.3, 264); ctx.stroke()
+
+        const fillH = Math.max(8.6, (yBot - 1.2) - valY)
+        roundRectPath(ctx, px - 4.3, valY, 8.6, fillH, 4.3)
+        ctx.fillStyle = this.cPri; ctx.fill()
+
+        roundRectPath(ctx, px - 9.0, valY - 14.5, 18.0, 29.0, 9.0)
+        ctx.fillStyle = rgbaHex(this.cPri, 0.24); ctx.fill()
+
+        roundRectPath(ctx, px - 7.5, valY - 13, 15.0, 26.0, 7.5)
+        ctx.fillStyle = '#121218'; ctx.fill()
+        ctx.lineWidth = 2.0; ctx.strokeStyle = '#F2F2F7'; ctx.stroke()
+
+        ctx.beginPath(); ctx.arc(px, valY, 4.4, 0, Math.PI * 2); ctx.fillStyle = rgbaHex(this.cPri, 0.35); ctx.fill()
+        ctx.beginPath(); ctx.arc(px, valY, 3.2, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+      }
+
+      this._rulerCache[id] = key
+    } catch (e) {}
+  },
+
+  redrawMidCard(force) {
+    if (!this._ready || this.isAod || this._hidden || !this.showMidCard) return
+    const isLive = this.isLiveUrgentActive()
+    const id = isLive ? 'live_takeover' : this.currentMidCardId()
+    const w = this.midW, h = 106
+    const diet = this.activeDietToday()
+    const macros = getDietMacros(diet)
+    const now = this._overrideNow || new Date()
+    const timeKey = pad2(now.getHours()) + ':' + pad2(now.getMinutes())
+    const key = [
+      id, w, this.isGlassSurface ? 1 : 0, this.layout, this.cPri, this.cTop,
+      diet ? (diet.consumed + '/' + diet.goal + '/' + macros.carbs + '/' + macros.protein + '/' + macros.fat) : 'nd',
+      this._hr, this._hrEpoch, this._kcalAct, this._exMin, this._standHr,
+      this._cardData.waterMl, this._pomoLeftSec, this._pomoRunning ? 1 : 0,
+      this.cfg.customText, this.cfg.countdown && this.cfg.countdown.title,
+      isLive && this._live ? (this._live.id + this._live.title) : '',
+      (id === 'sun_arc' || id === 'world_clock' || id === 'weather_5h') ? timeKey : '',
+      id === 'weather_5h' ? JSON.stringify([this._tempCur, this._tempLo, this._tempHi, this._weatherCond, this._hourly5]) : '',
+      id === 'countdown' || id === 'lunar' ? [now.getFullYear(), now.getMonth(), now.getDate(), this.cfg.countdown && this.cfg.countdown.targetDate].join('/') : '',
+    ].join('|')
+    if (!force && this._midCache === key) return
+
+    try {
+      const el = this.$element('midCanvas')
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      if (el.width !== w) { el.width = w; el.height = h }
+      ctx.clearRect(0, 0, w, h)
+
+      const accent = this.cPri
+      const topC = this.cTop
+      const sec = this.cSec
+      const isNight = this.isNightActive()
+      const cGreen = isNight ? '#FF3B30' : '#30D158'
+      const cBlue = isNight ? '#FF3B30' : '#38BDF8'
+      const cPink = isNight ? '#FF3B30' : '#FA114F'
+      const cYellow = isNight ? '#FF3B30' : '#FFD60A'
+      const cOrange = isNight ? '#FF3B30' : '#FF9F0A'
+
+      // Draw BlueOS-safe watchOS card surface
+      drawWatchOsCardSurface(ctx, w, h, this.isGlassSurface, isNight, this.layout)
+      ctx.textBaseline = 'middle'
+
+      if (isLive) {
+        const lv = this._live
+        const lvAcc = isNight ? '#FF3B30' : (lv.accent || cOrange)
+        ctx.textAlign = 'left'
+        ctx.fillStyle = lvAcc; ctx.font = '600 12px ' + FONT_UI
+        ctx.fillText(fitText(lv.tag || '即时活动', w - 96, 12), 16, 21)
+        ctx.textAlign = 'right'; ctx.fillStyle = cGreen; ctx.font = '600 11px ' + FONT_UI
+        ctx.fillText(fitText(lv.badge || 'LIVE', 64, 11), w - 16, 21)
+        ctx.textAlign = 'left'; ctx.fillStyle = topC; ctx.font = '600 18px ' + FONT_UI
+        ctx.fillText(fitText(lv.title || '手机即时通知', w - 32, 18), 16, 52)
+        ctx.fillStyle = '#98989F'; ctx.font = '500 12px ' + FONT_UI
+        ctx.fillText(fitText(lv.subtitle || '轻点右上角关闭返回', w - 32, 12), 16, 81)
+        this._midCache = key
+        return
+      }
+
+      if (id === 'diet') {
+        const dGoal = (diet && diet.goal > 0) ? diet.goal : (this.cfg.caloriesGoal || 1800)
+        const dCon = diet ? diet.consumed : 0
+        const rem = dGoal - dCon
+
+        ctx.textAlign = 'left'
+        ctx.fillStyle = accent; ctx.font = '600 12px ' + FONT_UI
+        ctx.fillText('今日饮食', 16, 19)
+
+        ctx.textAlign = 'right'
+        const statusTxt = diet
+          ? (rem >= 0 ? ('还差 ' + rem + ' kcal') : ('超出 ' + Math.abs(rem) + ' kcal'))
+          : '轻点同步'
+        ctx.fillStyle = (diet && rem < 0) ? '#FF453A' : '#98989F'
+        ctx.font = '500 11px ' + FONT_UI
+        ctx.fillText(statusTxt, w - 16, 19)
+
+        const valStr = displayMetric(diet ? dCon : null)
+        ctx.textAlign = 'left'
+        ctx.fillStyle = topC; ctx.font = '600 24px ' + FONT_NUM
+        ctx.fillText(valStr, 16, 44)
+        const wVal = approxTextWidth(valStr, 24)
+        ctx.fillStyle = '#8E8E93'; ctx.font = '500 12px ' + FONT_NUM
+        ctx.fillText(' / ' + dGoal + ' kcal', 18 + wVal, 46)
+
+        const bw = w - 32
+        roundRectPath(ctx, 16, 65, bw, 5, 3)
+        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill()
+
+        const cKcal = macros.carbs * 4
+        const pKcal = macros.protein * 4
+        const fKcal = macros.fat * 9
+        const macroSum = cKcal + pKcal + fKcal
+        const totalRatio = clamp01(dCon / Math.max(1, dGoal))
+        if (totalRatio > 0) {
+          if (macroSum > 0) {
+            const segs = [
+              { r: totalRatio * (cKcal / macroSum), c: cOrange },
+              { r: totalRatio * (pKcal / macroSum), c: cGreen },
+              { r: totalRatio * (fKcal / macroSum), c: cBlue },
+            ]
+            const gap = 3
+            let curX = 16
+            for (let i = 0; i < segs.length; i++) {
+              const sw = Math.round(bw * segs[i].r)
+              if (sw > 2) {
+                roundRectPath(ctx, curX, 65, Math.min(sw, 16 + bw - curX), 5, 3)
+                ctx.fillStyle = segs[i].c; ctx.fill()
+                curX += sw + gap
+              }
+            }
+          } else {
+            roundRectPath(ctx, 16, 65, Math.max(6, bw * totalRatio), 5, 3)
+            ctx.fillStyle = rem < 0 ? '#FF453A' : accent; ctx.fill()
+          }
+        }
+
+        const cols = [
+          { tag: '碳', val: displayMetric(diet ? macros.carbs : null, 'g'), c: cOrange, x: 16 },
+          { tag: '蛋', val: displayMetric(diet ? macros.protein : null, 'g'), c: cGreen, x: 16 + Math.round(bw * 0.36) },
+          { tag: '脂', val: displayMetric(diet ? macros.fat : null, 'g'), c: cBlue, x: 16 + Math.round(bw * 0.70) },
+        ]
+        for (let i = 0; i < cols.length; i++) {
+          const it = cols[i]
+          ctx.textAlign = 'left'
+          ctx.fillStyle = it.c; ctx.font = '600 12px ' + FONT_UI
+          ctx.fillText(it.tag, it.x, 86)
+          ctx.fillStyle = '#D1D1D6'; ctx.font = '500 12px ' + FONT_NUM
+          ctx.fillText(it.val, it.x + 15, 86)
+        }
+      } else if (id === 'weather_5h') {
+        const curH = now.getHours()
+        const baseT = this._tempCur
+        const hrs = [], kinds = [], vals = []
+        for (let i = 0; i < 5; i++) {
+          const item = this._hourly5[i]
+          hrs.push(i === 0 ? '现在' : (((curH + i) % 24) + '时'))
+          const temp = i === 0 ? baseT : finiteMetric(item && item.temperature)
+          vals.push(temp == null ? null : Math.round(temp))
+          const cond = i === 0 ? this._weatherCond : item && (item.weather_text || item.weatherText || item.WEATHER_TEXT)
+          kinds.push(weatherGlyphKind(cond))
+        }
+        const loT = this._tempLo, hiT = this._tempHi
+        const condTxt = this._weatherCond || '天气待同步'
+        const isSunCond = condTxt.indexOf('晴') >= 0
+        ctx.textAlign = 'left'
+        ctx.fillStyle = isNight ? '#FF3B30' : (isSunCond ? '#FFD60A' : '#64D2FF')
+        ctx.font = '600 12px ' + FONT_UI
+        ctx.fillText(condTxt, 16, 17)
+        const cw = approxTextWidth(condTxt, 12)
+        ctx.fillStyle = topC; ctx.font = '600 12px ' + FONT_NUM
+        ctx.fillText(' ' + displayMetric(baseT, '°'), 18 + cw, 17)
+
+        ctx.textAlign = 'right'
+        ctx.fillStyle = '#A0A0AA'; ctx.font = '500 11px ' + FONT_UI
+        ctx.fillText('最高' + displayMetric(hiT, '°') + ' 最低' + displayMetric(loT, '°'), w - 16, 17)
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1
+        ctx.beginPath(); ctx.moveTo(16, 28); ctx.lineTo(w - 16, 28); ctx.stroke()
+
+        const colW = (w - 20) / 5
+        const validTemps = vals.filter(Number.isFinite)
+        const minV = Math.min.apply(null, validTemps)
+        const maxV = Math.max.apply(null, validTemps)
+        const spanV = Math.max(4, maxV - minV)
+
+        for (let i = 0; i < 5; i++) {
+          const cx = 10 + colW * (i + 0.5)
+          if (i === 0) {
+            const px = cx - colW * 0.44, pw = colW * 0.88
+            roundRectPath(ctx, px, 32, pw, 66, 12)
+            ctx.fillStyle = isNight ? 'rgba(255,59,48,0.16)' : 'rgba(255,255,255,0.10)'
+            ctx.fill()
+            ctx.strokeStyle = isNight ? 'rgba(255,96,88,0.34)' : 'rgba(255,255,255,0.22)'
+            ctx.lineWidth = 1; ctx.stroke()
+          }
+          ctx.textAlign = 'center'
+          ctx.fillStyle = i === 0 ? topC : '#A8A8B2'
+          ctx.font = (i === 0 ? '600' : '500') + ' 11px ' + FONT_UI
+          ctx.fillText(hrs[i], cx, 41)
+
+          if (kinds[i]) drawAppleWeatherGlyph(ctx, cx, 61, kinds[i], isNight)
+
+          ctx.fillStyle = i === 0 ? topC : '#E5E5EA'
+          ctx.font = (i === 0 ? '600' : '500') + ' 13px ' + FONT_NUM
+          ctx.fillText(displayMetric(vals[i], '°'), cx, 83)
+          if (vals[i] == null) continue
+
+          const normT = clamp01((vals[i] - (minV - 1)) / (spanV + 2))
+          const barCol = isNight ? '#FF3B30' : sampleSpectrum(THERMAL_STOPS, normT, i === 0 ? 1.0 : 0.85)
+          const pillW = i === 0 ? 18 : 13
+          roundRectPath(ctx, cx - pillW / 2, 92, pillW, 3, 1.5)
+          ctx.fillStyle = barCol
+          ctx.fill()
+        }
+      } else if (id === 'hr_chart') {
+        drawVectorHeart(ctx, 21, 18, 10, cPink)
+        const bpmStr = displayMetric(this._hr)
+        ctx.textAlign = 'left'; ctx.fillStyle = topC; ctx.font = '600 18px ' + FONT_NUM
+        ctx.fillText(bpmStr, 31, 18)
+        const wBpm = approxTextWidth(bpmStr, 18)
+        ctx.fillStyle = cPink; ctx.font = '600 10px ' + FONT_NUM
+        ctx.fillText('BPM', 35 + wBpm, 20)
+        ctx.fillStyle = '#8E8E93'; ctx.font = '500 10px ' + FONT_UI
+        const sampled = this._hrEpoch ? new Date(this._hrEpoch) : null
+        if (sampled) ctx.fillText(pad2(sampled.getHours()) + ':' + pad2(sampled.getMinutes()), 60 + wBpm, 20)
+
+        ctx.textAlign = 'right'; ctx.fillStyle = '#8E8E93'; ctx.font = '500 11px ' + FONT_NUM
+        ctx.fillText(this._hrMin == null ? '—' : this._hrMin + '-' + this._hrMax + ' BPM', w - 16, 18)
+
+        const chartL = 16, chartR = w - 34, chartT = 34, chartB = 82
+        const vMarks = [0, 0.25, 0.5, 0.75, 1.0]
+        for (let v = 0; v < vMarks.length; v++) {
+          const vx = chartL + 4 + vMarks[v] * (chartR - chartL - 8)
+          ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1
+          ctx.beginPath(); ctx.moveTo(vx, chartT); ctx.lineTo(vx, chartB); ctx.stroke()
+        }
+        const grid = [['120', chartT], ['80', (chartT + chartB) / 2], ['50', chartB]]
+        for (let g = 0; g < grid.length; g++) {
+          const gy = grid[g][1]
+          ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1
+          drawDashedLine(ctx, chartL, gy, chartR, gy, 2, 3)
+          ctx.textAlign = 'right'; ctx.fillStyle = '#7C7C84'; ctx.font = '500 9px ' + FONT_NUM
+          ctx.fillText(grid[g][0], w - 14, gy)
+        }
+
+        const bars = this._hrHist
+        const barCol = isNight ? '#FF3B30' : '#FF375F'
+        ctx.lineCap = 'round'
+        for (let i = 0; i < bars.length; i++) {
+          const lo = bars[i][0], hi = bars[i][1]
+          const bx = bars.length === 1 ? chartR - 4 : chartL + 4 + i * ((chartR - chartL - 8) / (bars.length - 1))
+          const yHi = chartB - hi * (chartB - chartT)
+          const yLo = chartB - lo * (chartB - chartT)
+          if (i === bars.length - 1) {
+            ctx.beginPath(); ctx.arc(bx, yHi, 5.2, 0, Math.PI * 2); ctx.fillStyle = rgbaHex(cPink, 0.34); ctx.fill()
+            ctx.beginPath(); ctx.arc(bx, yHi, 2.6, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+          } else if (hi - lo < 0.08) {
+            ctx.beginPath(); ctx.arc(bx, (yHi + yLo) / 2, 1.8, 0, Math.PI * 2); ctx.fillStyle = barCol; ctx.fill()
+          } else {
+            ctx.strokeStyle = barCol; ctx.lineWidth = 3.2
+            ctx.beginPath(); ctx.moveTo(bx, yHi); ctx.lineTo(bx, yLo); ctx.stroke()
+          }
+        }
+
+        const axis = [['最近读数', 0], ['最新', 1.0]]
+        for (let a = 0; a < axis.length; a++) {
+          const p = axis[a][1]
+          const ax = chartL + 4 + p * (chartR - chartL - 8)
+          ctx.textAlign = p === 1 ? 'right' : (p === 0 ? 'left' : 'center')
+          ctx.fillStyle = p === 1 ? '#B8B8C0' : '#7C7C84'
+          ctx.font = '500 9px ' + FONT_UI
+          ctx.fillText(axis[a][0], ax, 94)
+        }
+      } else if (id === 'activity_3') {
+        const rcx = 44, rcy = 53
+        const kGoal = 400
+        const rings = [
+          { rad: 29.0, pct: clamp01(this._kcalAct / kGoal), col: isNight ? '#FF3B30' : '#FA114F' },
+          { rad: 21.2, pct: clamp01(this._exMin / 30), col: isNight ? '#CC2E28' : '#A4FA38' },
+          { rad: 13.4, pct: clamp01(this._standHr / 12), col: isNight ? '#9E221D' : '#00F5EA' },
+        ]
+        ctx.lineCap = 'round'; ctx.lineWidth = 5.8
+        for (let i = 0; i < rings.length; i++) {
+          const rg = rings[i]
+          ctx.strokeStyle = rgbaHex(rg.col, 0.22)
+          ctx.beginPath(); ctx.arc(rcx, rcy, rg.rad, 0, Math.PI * 2); ctx.stroke()
+          ctx.strokeStyle = rg.col
+          ctx.beginPath(); ctx.arc(rcx, rcy, rg.rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.05, rg.pct)); ctx.stroke()
+        }
+
+        const rx = 88, rw = w - 104
+        const rows = [
+          { l: '活动', v: displayMetric(this._kcalAct), g: '/' + kGoal + ' 千卡', pct: clamp01(this._kcalAct / kGoal), c: isNight ? '#FF3B30' : '#FA114F' },
+          { l: '锻炼', v: displayMetric(this._exMin), g: '/30 分钟', pct: clamp01(this._exMin / 30), c: isNight ? '#D9332B' : '#A4FA38' },
+          { l: '站立', v: displayMetric(this._standHr), g: '/12 小时', pct: clamp01(this._standHr / 12), c: isNight ? '#B82B24' : '#00F5EA' },
+        ]
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i]
+          const ry = 22 + i * 29
+          ctx.textAlign = 'left'; ctx.fillStyle = r.c; ctx.font = '600 11px ' + FONT_UI
+          ctx.fillText(r.l, rx, ry)
+          ctx.textAlign = 'right'; ctx.fillStyle = '#8E8E93'; ctx.font = '500 10px ' + FONT_UI
+          const gw = approxTextWidth(r.g, 10)
+          ctx.fillText(r.g, rx + rw, ry + 1)
+          ctx.fillStyle = topC; ctx.font = '600 14px ' + FONT_NUM
+          ctx.fillText(r.v, rx + rw - gw - 3, ry)
+          roundRectPath(ctx, rx, ry + 9, rw, 4, 2); ctx.fillStyle = rgbaHex(r.c, 0.20); ctx.fill()
+          roundRectPath(ctx, rx, ry + 9, Math.max(6, rw * r.pct), 4, 2); ctx.fillStyle = r.c; ctx.fill()
+        }
+      } else if (id === 'sun_arc') {
+        ctx.strokeStyle = cOrange; ctx.lineWidth = 1.6; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(16, 21); ctx.lineTo(28, 21); ctx.stroke()
+        ctx.beginPath(); ctx.arc(22, 21, 3.6, Math.PI, 0); ctx.stroke()
+        ctx.textAlign = 'left'; ctx.fillStyle = cOrange; ctx.font = '600 12px ' + FONT_UI
+        ctx.fillText('日落', 33, 19)
+        ctx.fillStyle = topC; ctx.font = '600 14px ' + FONT_NUM
+        ctx.fillText('—', 62, 19)
+
+        ctx.textAlign = 'right'; ctx.fillStyle = '#98989F'; ctx.font = '500 11px ' + FONT_UI
+        ctx.fillText('日出日落待同步', w - 16, 19)
+
+        const gx0 = 18, gx1 = w - 18, gw = gx1 - gx0, hy = 65
+        const sunPt = (t) => ({
+          px: gx0 + t * gw,
+          py: hy - Math.sin(((t - 0.14) / 0.72) * Math.PI) * 29,
+        })
+
+        // Daytime warm fill strictly above horizon (NO ctx.clip / NO gradient)
+        ctx.beginPath()
+        ctx.moveTo(gx0 + gw * 0.14, hy)
+        for (let i = 0; i <= 36; i++) {
+          const p = sunPt(0.14 + 0.72 * (i / 36))
+          ctx.lineTo(p.px, p.py)
+        }
+        ctx.lineTo(gx0 + gw * 0.86, hy)
+        ctx.closePath()
+        ctx.fillStyle = rgbaHex(cOrange, 0.18); ctx.fill()
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1
+        drawDashedLine(ctx, gx0, hy, gx1, hy, 2.5, 3)
+
+        ctx.lineCap = 'round'
+        const tails = [[0, 0.14], [0.86, 1.0]]
+        for (let k = 0; k < tails.length; k++) {
+          const t0 = tails[k][0], t1 = tails[k][1]
+          ctx.beginPath()
+          for (let i = 0; i <= 12; i++) {
+            const p = sunPt(t0 + (t1 - t0) * (i / 12))
+            if (i === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py)
+          }
+          ctx.strokeStyle = isNight ? 'rgba(200,60,60,0.45)' : 'rgba(120,148,225,0.55)'
+          ctx.lineWidth = 1.6; ctx.stroke()
+        }
+
+        ctx.beginPath()
+        for (let i = 0; i <= 40; i++) {
+          const p = sunPt(0.14 + 0.72 * (i / 40))
+          if (i === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py)
+        }
+        ctx.strokeStyle = cOrange; ctx.lineWidth = 2.4; ctx.stroke()
+
+        ctx.fillStyle = '#9898A2'; ctx.font = '500 10px ' + FONT_UI
+        ctx.fillText('↑ —', gx0, 90)
+        ctx.textAlign = 'right'; ctx.fillText('↓ —', gx1, 90)
+      } else if (id === 'diet_net') {
+        const dGoal = (diet && diet.goal > 0) ? diet.goal : 1800
+        const dCon = diet ? diet.consumed : null
+        const act = this._kcalAct
+        const net = dCon == null || act == null ? null : dGoal + act - dCon
+        const cols = [
+          { l: '摄入', v: displayMetric(dCon), c: topC },
+          { l: '消耗', v: displayMetric(act), c: cPink },
+          { l: '净余量', v: net == null ? '—' : (net >= 0 ? '+' : '-') + Math.abs(net), c: net >= 0 ? cGreen : '#FF453A' },
+        ]
+        for (let i = 0; i < 3; i++) {
+          const cx = 46 + i * ((w - 92) / 2)
+          ctx.textAlign = 'center'
+          ctx.fillStyle = '#8E8E93'; ctx.font = '500 11px ' + FONT_UI; ctx.fillText(cols[i].l, cx, 20)
+          ctx.fillStyle = cols[i].c; ctx.font = '600 19px ' + FONT_NUM; ctx.fillText(cols[i].v, cx, 43)
+          if (i < 2) {
+            const divX = cx + (w - 92) / 4
+            ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1
+            ctx.beginPath(); ctx.moveTo(divX, 18); ctx.lineTo(divX, 52); ctx.stroke()
+          }
+        }
+        const bw = w - 32
+        const budget = Math.max(1, dGoal + act)
+        roundRectPath(ctx, 16, 66, bw, 5, 2.5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill()
+        if (dCon > 0) {
+          roundRectPath(ctx, 16, 66, Math.max(6, bw * clamp01(dCon / budget)), 5, 2.5); ctx.fillStyle = accent; ctx.fill()
+        }
+        const actW = bw * clamp01(act / budget)
+        if (actW > 4) {
+          const startX = Math.min(16 + bw - actW, 16 + bw * clamp01(dCon / budget) + 4)
+          roundRectPath(ctx, startX, 66, actW, 5, 2.5); ctx.fillStyle = cGreen; ctx.fill()
+        }
+        ctx.textAlign = 'left'; ctx.fillStyle = '#98989F'; ctx.font = '500 11px ' + FONT_UI
+        ctx.fillText('含运动预算 ' + displayMetric(act == null ? null : budget, ' kcal'), 16, 87)
+      } else if (id === 'water') {
+        const ml = Number.isFinite(this._cardData.waterMl) ? this._cardData.waterMl : null
+        const goal = this.cfg.waterGoalMl || 2000
+        const pct = clamp01(ml / Math.max(1, goal))
+        // Pure arc+triangle water droplet (zero bezierCurveTo)
+        ctx.fillStyle = cBlue
+        ctx.beginPath(); ctx.arc(21, 24, 3.6, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.moveTo(21, 16); ctx.lineTo(24.5, 23); ctx.lineTo(17.5, 23); ctx.closePath(); ctx.fill()
+
+        ctx.textAlign = 'left'; ctx.fillStyle = cBlue; ctx.font = '600 12px ' + FONT_UI
+        ctx.fillText('今日饮水', 31, 22)
+        const mlStr = displayMetric(ml)
+        ctx.fillStyle = topC; ctx.font = '600 23px ' + FONT_NUM; ctx.fillText(mlStr, 16, 51)
+        const ww = approxTextWidth(mlStr, 23)
+        ctx.fillStyle = '#8E8E93'; ctx.font = '500 12px ' + FONT_NUM
+        ctx.fillText(' / ' + goal + ' ml', 18 + ww, 54)
+        const barW = w - 118
+        roundRectPath(ctx, 16, 78, barW, 5, 2.5); ctx.fillStyle = rgbaHex(cBlue, 0.20); ctx.fill()
+        if (pct > 0) {
+          roundRectPath(ctx, 16, 78, Math.max(6, barW * pct), 5, 2.5); ctx.fillStyle = cBlue; ctx.fill()
+        }
+        const bx = w - 84, by = 22, bwBtn = 68, bhBtn = 58
+        roundRectPath(ctx, bx, by, bwBtn, bhBtn, 18)
+        ctx.fillStyle = rgbaHex(isNight ? '#FF3B30' : '#38BDF8', 0.22); ctx.fill()
+        ctx.strokeStyle = rgbaHex(isNight ? '#FF6961' : '#64D2FF', 0.45); ctx.lineWidth = 1; ctx.stroke()
+        ctx.textAlign = 'center'; ctx.fillStyle = isNight ? '#FF6961' : '#7CE0FF'; ctx.font = '600 15px ' + FONT_NUM
+        ctx.fillText('+250', w - 50, 42)
+        ctx.fillStyle = isNight ? '#FFD4D1' : '#E6F7FF'; ctx.font = '500 11px ' + FONT_UI
+        ctx.fillText('喝一杯', w - 50, 62)
+      } else if (id === 'calendar') {
+        roundRectPath(ctx, 16, 20, 4, 66, 2); ctx.fillStyle = accent; ctx.fill()
+        ctx.textAlign = 'left'; ctx.fillStyle = accent; ctx.font = '600 12px ' + FONT_NUM
+        ctx.fillText(this._cardData.calendarTime || '—', 29, 25)
+        ctx.textAlign = 'left'; ctx.fillStyle = topC; ctx.font = '600 17px ' + FONT_UI
+        ctx.fillText(fitText(this._cardData.calendarTitle || '暂无日程', w - 45, 17), 29, 53)
+        ctx.fillStyle = '#98989F'; ctx.font = '500 12px ' + FONT_UI
+        ctx.fillText(fitText(this._cardData.calendarLocation || '', w - 45, 12), 29, 79)
+      } else if (id === 'todo') {
+        const items = Array.isArray(this._cardData.todoItems) ? this._cardData.todoItems : []
+        ctx.beginPath(); ctx.arc(24, 34, 7, 0, Math.PI * 2); ctx.strokeStyle = accent; ctx.lineWidth = 1.8; ctx.stroke()
+        ctx.textAlign = 'left'; ctx.fillStyle = topC; ctx.font = '600 13px ' + FONT_UI
+        ctx.fillText(fitText(items[0] || '暂无待办', w - 56, 13), 40, 34)
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1
+        ctx.beginPath(); ctx.moveTo(40, 53); ctx.lineTo(w - 16, 53); ctx.stroke()
+        ctx.beginPath(); ctx.arc(24, 72, 7, 0, Math.PI * 2); ctx.fillStyle = cGreen; ctx.fill()
+        ctx.strokeStyle = '#0A0A0D'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+        ctx.beginPath(); ctx.moveTo(20.8, 72.2); ctx.lineTo(23.2, 74.6); ctx.lineTo(27.5, 69.8); ctx.stroke()
+        ctx.fillStyle = '#98989F'; ctx.font = '500 12px ' + FONT_UI
+        ctx.fillText(fitText(items[1] || '由手机端同步清单', w - 56, 12), 40, 72)
+      } else if (id === 'countdown') {
+        const cd = this.cfg.countdown || { title: '距离春节假期', targetDate: '2027-02-06' }
+        const target = Date.parse((cd.targetDate || '2027-02-06') + 'T00:00:00')
+        const days = isNaN(target) ? null : Math.max(0, Math.ceil((target - now.getTime()) / 86400000))
+        const pct = days == null ? 0 : clamp01(1 - days / 365)
+        ctx.textAlign = 'left'; ctx.fillStyle = topC; ctx.font = '600 15px ' + FONT_UI
+        ctx.fillText(fitText(cd.title || '距离春节假期', w - 96, 15), 16, 27)
+        ctx.textAlign = 'right'; ctx.fillStyle = accent; ctx.font = '600 20px ' + FONT_NUM
+        ctx.fillText(displayMetric(days, ' 天'), w - 16, 27)
+        const bw = w - 32
+        roundRectPath(ctx, 16, 55, bw, 5, 2.5); ctx.fillStyle = rgbaHex(accent, 0.20); ctx.fill()
+        roundRectPath(ctx, 16, 55, Math.max(8, bw * pct), 5, 2.5); ctx.fillStyle = accent; ctx.fill()
+        ctx.beginPath(); ctx.arc(16 + Math.max(8, bw * pct), 57.5, 4, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+        ctx.textAlign = 'left'; ctx.fillStyle = '#98989F'; ctx.font = '500 11px ' + FONT_UI
+        ctx.fillText('目标日期 ' + (cd.targetDate || '2027-02-06'), 16, 82)
+      } else if (id === 'pomodoro') {
+        const pm = pad2(Math.floor(this._pomoLeftSec / 60))
+        const ps = pad2(this._pomoLeftSec % 60)
+        const pct = clamp01(1 - this._pomoLeftSec / 1500)
+        ctx.textAlign = 'left'; ctx.fillStyle = topC; ctx.font = '600 30px ' + FONT_NUM
+        ctx.fillText(pm + ':' + ps, 18, 35)
+        ctx.fillStyle = accent; ctx.font = '600 12px ' + FONT_UI
+        ctx.fillText(this._pomoRunning ? '深度专注中 · 轻点操作' : '番茄专注就绪', 18, 67)
+        const bw = w - 122
+        roundRectPath(ctx, 18, 84, bw, 4, 2); ctx.fillStyle = rgbaHex(accent, 0.22); ctx.fill()
+        roundRectPath(ctx, 18, 84, Math.max(6, bw * pct), 4, 2); ctx.fillStyle = accent; ctx.fill()
+        roundRectPath(ctx, w - 84, 27, 68, 52, 16); ctx.fillStyle = rgbaHex(accent, 0.20); ctx.fill()
+        ctx.fillStyle = topC
+        if (this._pomoRunning) {
+          ctx.fillRect(w - 54, 40, 3, 10); ctx.fillRect(w - 48, 40, 3, 10)
+        } else {
+          ctx.beginPath(); ctx.moveTo(w - 53, 39); ctx.lineTo(w - 44, 45); ctx.lineTo(w - 53, 51); ctx.closePath(); ctx.fill()
+        }
+        ctx.textAlign = 'center'; ctx.fillStyle = accent; ctx.font = '600 11px ' + FONT_UI
+        ctx.fillText(this._pomoRunning ? '暂停' : '开始', w - 50, 64)
+      } else if (id === 'market') {
+        const md = this._cardData
+        const rawPts = Array.isArray(md.marketSeries) ? md.marketSeries.filter(Number.isFinite) : []
+        const minP = Math.min.apply(null, rawPts), maxP = Math.max.apply(null, rawPts)
+        const span = Math.max(0.1, maxP - minP)
+        ctx.textAlign = 'left'; ctx.fillStyle = '#98989F'; ctx.font = '500 11px ' + FONT_UI
+        ctx.fillText(fitText(md.marketTicker || '行情待同步', 112, 11), 16, 22)
+        ctx.fillStyle = topC; ctx.font = '600 22px ' + FONT_NUM
+        ctx.fillText(displayMetric(md.marketPrice), 16, 50)
+        ctx.fillStyle = cGreen; ctx.font = '600 12px ' + FONT_NUM
+        ctx.fillText(displayMetric(md.marketDelta), 16, 78)
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1
+        drawDashedLine(ctx, 130, 70, w - 16, 70, 2, 3)
+
+        if (rawPts.length > 0) {
+          const coords = []
+          for (let i = 0; i < rawPts.length; i++) {
+            const norm = 0.15 + 0.78 * ((rawPts[i] - minP) / span)
+            coords.push({ x: 130 + i * ((w - 146) / Math.max(1, rawPts.length - 1)), y: 84 - norm * 54 })
+          }
+          ctx.beginPath()
+          ctx.moveTo(coords[0].x, 86)
+          for (let i = 0; i < coords.length; i++) ctx.lineTo(coords[i].x, coords[i].y)
+          ctx.lineTo(coords[coords.length - 1].x, 86)
+          ctx.closePath()
+          ctx.fillStyle = rgbaHex(cGreen, 0.16); ctx.fill()
+
+          ctx.beginPath()
+          for (let i = 0; i < coords.length; i++) {
+            if (i === 0) ctx.moveTo(coords[i].x, coords[i].y); else ctx.lineTo(coords[i].x, coords[i].y)
+          }
+          ctx.strokeStyle = cGreen; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke()
+          const last = coords[coords.length - 1]
+          ctx.beginPath(); ctx.arc(last.x, last.y, 4.5, 0, Math.PI * 2); ctx.fillStyle = rgbaHex(cGreen, 0.35); ctx.fill()
+          ctx.beginPath(); ctx.arc(last.x, last.y, 2.4, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+        }
+      } else if (id === 'world_clock') {
+        const cities = this.cfg.worldClocks || ['纽约', '伦敦', '东京']
+        const offsets = { '纽约': -5, '伦敦': 0, '东京': 9, NYC: -5, LON: 0, TYO: 9 }
+        const zones = { '纽约': 'America/New_York', '伦敦': 'Europe/London', '东京': 'Asia/Tokyo', NYC: 'America/New_York', LON: 'Europe/London', TYO: 'Asia/Tokyo' }
+        for (let i = 0; i < 3; i++) {
+          const name = cities[i] || ['纽约', '伦敦', '东京'][i]
+          const off = offsets[name]
+          const local = off == null ? null : cityClock(now, zones[name], off)
+          const diff = local && local.offset - 8
+          const diffStr = diff == null ? '—' : (diff >= 0 ? '+' : '') + diff + 'h'
+          const isDay = local && local.hour >= 6 && local.hour < 18
+          const cx = 48 + i * ((w - 96) / 2)
+          ctx.textAlign = 'center'
+          ctx.beginPath(); ctx.arc(cx - 18, 24, 2.5, 0, Math.PI * 2)
+          ctx.fillStyle = isDay ? cYellow : cBlue; ctx.fill()
+          ctx.fillStyle = '#98989F'; ctx.font = '500 12px ' + FONT_UI; ctx.fillText(name, cx + 4, 24)
+          ctx.fillStyle = topC; ctx.font = '600 18px ' + FONT_NUM
+          ctx.fillText(local ? pad2(local.hour) + ':' + pad2(local.minute) : '—', cx, 53)
+          ctx.fillStyle = accent; ctx.font = '600 11px ' + FONT_NUM; ctx.fillText(diffStr, cx, 79)
+          if (i < 2) {
+            const dx = cx + (w - 96) / 4
+            ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1
+            ctx.beginPath(); ctx.moveTo(dx, 20); ctx.lineTo(dx, 84); ctx.stroke()
+          }
+        }
+      } else if (id === 'live') {
+        const ax = 22, ay = 21
+        ctx.fillStyle = cOrange
+        ctx.beginPath()
+        ctx.moveTo(ax + 6, ay); ctx.lineTo(ax + 1, ay - 1.5); ctx.lineTo(ax - 2, ay - 6); ctx.lineTo(ax - 4, ay - 6); ctx.lineTo(ax - 2, ay - 1.5)
+        ctx.lineTo(ax - 5.5, ay - 1); ctx.lineTo(ax - 7, ay - 3); ctx.lineTo(ax - 8, ay - 3); ctx.lineTo(ax - 7, ay); ctx.lineTo(ax - 8, ay + 3); ctx.lineTo(ax - 7, ay + 3)
+        ctx.lineTo(ax - 5.5, ay + 1); ctx.lineTo(ax - 2, ay + 1.5); ctx.lineTo(ax - 4, ay + 6); ctx.lineTo(ax - 2, ay + 6); ctx.lineTo(ax + 1, ay + 1.5)
+        ctx.closePath(); ctx.fill()
+        ctx.textAlign = 'left'; ctx.fillStyle = cOrange; ctx.font = '600 12px ' + FONT_UI
+        ctx.fillText('即时活动槽位', 33, 21)
+        ctx.textAlign = 'right'; ctx.fillStyle = cGreen; ctx.font = '600 11px ' + FONT_UI
+        ctx.fillText('待命', w - 16, 21)
+        ctx.textAlign = 'left'; ctx.fillStyle = topC; ctx.font = '600 18px ' + FONT_UI
+        ctx.fillText('暂无置顶活动', 16, 53)
+        ctx.fillStyle = '#98989F'; ctx.font = '500 12px ' + FONT_UI
+        ctx.fillText('外卖 / 打车 / 航班到达时自动接管', 16, 81)
+      } else if (id === 'quote') {
+        ctx.textAlign = 'left'
+        ctx.fillStyle = rgbaHex(accent, 0.50); ctx.font = 'bold 22px serif'; ctx.fillText('“', 15, 24)
+        ctx.fillStyle = topC; ctx.font = '600 17px ' + FONT_UI
+        ctx.fillText(fitText(this.cfg.customText || 'Less, but better.', w - 40, 17), 23, 42)
+        ctx.fillStyle = '#98989F'; ctx.font = '500 12px ' + FONT_UI
+        ctx.fillText(fitText(this.cfg.customAuthor || '— Dieter Rams', w - 86, 12), 23, 73)
+        const dotN = Math.min(5, Math.max(1, this.stackCount))
+        const activeDot = this._stackIdx % dotN
+        for (let i = 0; i < dotN; i++) {
+          ctx.beginPath(); ctx.arc(w - 16 - (dotN - 1 - i) * 10, 82, 2.3, 0, Math.PI * 2)
+          ctx.fillStyle = i === activeDot ? accent : 'rgba(255,255,255,0.24)'; ctx.fill()
+        }
+      } else {
+        const lunar = getLunarInfo(now)
+        ctx.textAlign = 'left'; ctx.fillStyle = accent; ctx.font = '600 12px ' + FONT_UI
+        ctx.fillText(lunar.termName ? lunar.termName + ' · ' + displayMetric(lunar.termDays, '天后') : '—', 16, 20)
+        ctx.fillStyle = topC; ctx.font = '600 22px ' + FONT_UI
+        ctx.fillText(lunar.dateText || '—', 16, 50)
+        ctx.fillStyle = '#98989F'; ctx.font = '500 12px ' + FONT_UI
+        ctx.fillText(fitText((lunar.yearGz || '—') + '年 · ' + CN_WEEK[now.getDay()], w - 32, 12), 16, 80)
+      }
+
+      this._midCache = key
+    } catch (e) {}
+  },
+
+  redrawRings(force) {
+    if (!this._ready || this.isAod || this._hidden || !this.showBottomRings) return
+    const rings = this.cfg.rings || ['weather', 'battery', 'heart']
+    for (let i = 0; i < 3; i++) {
+      this._drawSubdialRing('ring' + i, rings[i] || 'battery', force)
+    }
+  },
+
+  _drawSubdialRing(id, type, force) {
+    const isNight = this.isNightActive()
+    const pri = isNight ? '#FF3B30' : this.cPri
+    const topC = this.cTop
+    const sec = this.cSec
+    const diet = this.activeDietToday()
+    const now = this._overrideNow || new Date()
+    let pct = 50, color = pri, val = '--', lbl = ''
+
+    if (type === 'weather') {
+      pct = this._tempPct
+      val = this._tempCur != null ? String(this._tempCur) : '--'
+      lbl = (this._tempLo != null && this._tempHi != null) ? (this._tempLo + '  ' + this._tempHi) : '-- --'
+      color = this._isMulti ? '#FFD60A' : pri
+    } else if (type === 'battery') {
+      pct = this._batPct || 0; val = displayMetric(this._batPct)
+      color = this._isMulti ? '#30D158' : pri
+    } else if (type === 'heart') {
+      pct = this._hr > 0 ? Math.min(100, Math.round((this._hr / 160) * 100)) : 0
+      val = displayMetric(this._hr)
+      color = this._isMulti ? '#FF375F' : pri
+    } else if (type === 'aqi') {
+      pct = Math.round(this._aqiRatio * 100); val = displayMetric(this._aqiVal); lbl = 'AQI'
+      color = this._isMulti ? '#30D158' : pri
+    } else if (type === 'diet') {
+      const p = (diet && diet.goal > 0) ? Math.min(199, Math.round((diet.consumed / diet.goal) * 100)) : null
+      pct = p == null ? 0 : Math.min(100, p); val = displayMetric(p, '%')
+      color = this._isMulti ? '#FF6B1A' : pri
+    } else if (type === 'steps') {
+      pct = Math.min(100, Math.round((this._steps / (this.cfg.stepsGoal || 8000)) * 100))
+      val = this._steps >= 1000 ? (this._steps / 1000).toFixed(1) + 'k' : displayMetric(this._steps)
+      lbl = '步数'; color = this._isMulti ? '#30D158' : pri
+    } else if (type === 'calories') {
+      pct = Math.min(100, Math.round((this._kcalAct / 400) * 100))
+      val = displayMetric(this._kcalAct); lbl = '千卡'; color = this._isMulti ? '#FA114F' : pri
+    } else if (type === 'exercise') {
+      pct = Math.min(100, Math.round((this._exMin / 30) * 100))
+      val = displayMetric(this._exMin); lbl = '分钟'; color = this._isMulti ? '#A4FA38' : pri
+    } else if (type === 'stand') {
+      pct = Math.min(100, Math.round((this._standHr / 12) * 100))
+      val = displayMetric(this._standHr); lbl = '小时'; color = this._isMulti ? '#00F5EA' : pri
+    } else if (type === 'uv') {
+      pct = Math.round(this._uvRatio * 100)
+      val = displayMetric(this._uvVal); lbl = 'UV'; color = this._isMulti ? '#FF9F0A' : pri
+    }
+
+    const cacheKey = [
+      type, pct, val, lbl, color, topC, this._isMulti ? 1 : 0, this.layout,
+      this._kcalAct, this._exMin, this._standHr, now.getDate(),
+    ].join('|')
+    if (!force && this._arcCache[id] === cacheKey) return
+
+    try {
+      const el = this.$element(id)
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const size = 92, cx = 46, cy = 46, r = 40.5
+      if (el.width !== size) { el.width = size; el.height = size }
+      ctx.clearRect(0, 0, size, size)
+
+      // Pure Apple Watch Graphic Circular outer silhouette (BlueOS-safe flat rgba, ZERO createLinearGradient)
+      if (this.layout === 'solar' || this.layout === 'liquid_glass') {
+        ctx.beginPath(); ctx.arc(cx, cy, 43.2, 0, Math.PI * 2)
+        ctx.fillStyle = this.layout === 'liquid_glass' ? 'rgba(6,10,22,0.46)' : 'rgba(0,0,0,0.38)'
+        ctx.fill()
+      } else if (this.isGlassSurface && type !== 'activity' && type !== 'calendar' && type !== 'moon') {
+        ctx.beginPath(); ctx.arc(cx, cy, 43.2, 0, Math.PI * 2)
+        ctx.fillStyle = isNight ? 'rgba(36, 8, 10, 0.36)' : 'rgba(255, 255, 255, 0.06)'
+        ctx.fill()
+      }
+
+      if (type === 'activity') {
+        const kGoal = 400
+        const rings3 = [
+          { rad: 40.0, val: clamp01(this._kcalAct / kGoal), col: this._isMulti ? '#FA114F' : pri },
+          { rad: 30.8, val: clamp01(this._exMin / 30), col: this._isMulti ? '#A4FA38' : pri },
+          { rad: 21.6, val: clamp01(this._standHr / 12), col: this._isMulti ? '#00F5EA' : pri },
+        ]
+        ctx.lineCap = 'round'; ctx.lineWidth = 6.4
+        for (let k = 0; k < rings3.length; k++) {
+          const item = rings3[k]
+          ctx.strokeStyle = rgbaHex(item.col, 0.22)
+          ctx.beginPath(); ctx.arc(cx, cy, item.rad, 0, Math.PI * 2); ctx.stroke()
+          ctx.strokeStyle = item.col
+          ctx.beginPath(); ctx.arc(cx, cy, item.rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.05, item.val)); ctx.stroke()
+        }
+        this._arcCache[id] = cacheKey
+        return
+      }
+
+      if (type === 'calendar') {
+        ctx.beginPath(); ctx.arc(cx, cy, 43.0, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill()
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillStyle = this._isMulti ? '#FF3B30' : pri
+        ctx.font = '600 12px ' + FONT_UI; ctx.fillText(CN_WEEK[now.getDay()], cx, cy - 17)
+        ctx.fillStyle = topC
+        ctx.font = '600 32px ' + FONT_NUM; ctx.fillText(String(now.getDate()), cx, cy + 11)
+        this._arcCache[id] = cacheKey
+        return
+      }
+
+      if (type === 'moon') {
+        const mp = getMoonPhase(now)
+        ctx.beginPath(); ctx.arc(cx, cy - 7, 19.0, 0, Math.PI * 2); ctx.fillStyle = '#22222A'; ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1; ctx.stroke()
+        ctx.fillStyle = isNight ? '#FF3B30' : '#F3F0E6'
+        ctx.beginPath(); ctx.arc(cx, cy - 7, 18.0, -Math.PI / 2, Math.PI / 2); ctx.fill()
+        // Pure polygon terminator ellipse (zero save/translate/scale)
+        ctx.beginPath()
+        for (let mi = 0; mi <= 24; mi++) {
+          const a = (mi / 24) * Math.PI * 2
+          const mx = cx + Math.cos(a) * 6.8
+          const my = (cy - 7) + Math.sin(a) * 18.0
+          if (mi === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my)
+        }
+        ctx.closePath(); ctx.fill()
+        ctx.fillStyle = 'rgba(0,0,0,0.12)'
+        ctx.beginPath(); ctx.arc(cx + 5.5, cy - 12.5, 2.7, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.arc(cx + 8.5, cy - 2.5, 1.9, 0, Math.PI * 2); ctx.fill()
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillStyle = sec; ctx.font = '500 11px ' + FONT_UI
+        ctx.fillText(mp.label || '盈凸月', cx, cy + 28)
+        this._arcCache[id] = cacheKey
+        return
+      }
+
+      // Authentic Apple Watch Ultra Open-Bottom Horseshoe Gauge (r=40.5, 6.2px stroke)
+      const startA = (132 * Math.PI) / 180
+      const spanA = (276 * Math.PI) / 180
+
+      if ((type === 'weather' || type === 'aqi') && this._isMulti) {
+        const stops = type === 'weather' ? THERMAL_STOPS : AQI_STOPS
+        const segs = 32
+        ctx.lineWidth = 6.2; ctx.lineCap = 'round'
+        for (let i = 0; i < segs; i++) {
+          ctx.strokeStyle = sampleSpectrum(stops, i / (segs - 1))
+          ctx.beginPath()
+          ctx.arc(cx, cy, r, startA + spanA * (i / segs), startA + spanA * ((i + 1.08) / segs))
+          ctx.stroke()
+        }
+        // Iconic watchOS black-cutout white dot sitting seamlessly on the gauge arc
+        const dotA = startA + spanA * clamp01(pct / 100)
+        const dx = cx + Math.cos(dotA) * r, dy = cy + Math.sin(dotA) * r
+        ctx.beginPath(); ctx.arc(dx, dy, 5.8, 0, Math.PI * 2); ctx.fillStyle = '#000000'; ctx.fill()
+        ctx.beginPath(); ctx.arc(dx, dy, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+      } else {
+        // Rich color-tinted Apple Watch gauge track (NOT dull gray!)
+        ctx.lineCap = 'round'; ctx.lineWidth = 6.2
+        ctx.strokeStyle = rgbaHex(color, 0.22)
+        ctx.beginPath(); ctx.arc(cx, cy, r, startA, startA + spanA); ctx.stroke()
+        if (pct > 0) {
+          ctx.strokeStyle = color
+          ctx.beginPath(); ctx.arc(cx, cy, r, startA, startA + spanA * clamp01(pct / 100)); ctx.stroke()
+        }
+      }
+
+      // Crisp Apple SF-Pro-Rounded-style Center Value
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillStyle = topC
+      ctx.font = (val.length >= 4 ? '600 21px ' : '500 26px ') + FONT_NUM
+      ctx.fillText(val, cx, cy - 1.5)
+
+      // Bottom Gap Vector Glyph or Sub-Label
+      if (type === 'battery') {
+        const by = cy + 33; ctx.fillStyle = color; ctx.beginPath()
+        ctx.moveTo(cx + 1.6, by - 6.8); ctx.lineTo(cx - 4.4, by + 0.5); ctx.lineTo(cx + 0.2, by + 0.5)
+        ctx.lineTo(cx - 1.6, by + 6.8); ctx.lineTo(cx + 4.4, by - 0.5); ctx.lineTo(cx - 0.2, by - 0.5)
+        ctx.closePath(); ctx.fill()
+      } else if (type === 'heart') {
+        drawVectorHeart(ctx, cx, cy + 33, 10.5, color)
+      } else if (type === 'diet') {
+        const fy = cy + 33; ctx.fillStyle = color
+        ctx.beginPath(); ctx.arc(cx, fy + 2, 4.0, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.moveTo(cx, fy - 6.5); ctx.lineTo(cx + 3.8, fy + 1.5); ctx.lineTo(cx - 3.8, fy + 1.5); ctx.closePath(); ctx.fill()
+      } else if (type === 'weather' && this._tempLo != null && this._tempHi != null) {
+        // WatchOS-style crisp low/high pair flanking bottom opening
+        ctx.font = '600 11px ' + FONT_NUM
+        ctx.fillStyle = this._isMulti ? '#64D2FF' : color
+        ctx.textAlign = 'right'
+        ctx.fillText(String(this._tempLo), cx - 4, cy + 33)
+        ctx.fillStyle = this._isMulti ? '#FF9F0A' : color
+        ctx.textAlign = 'left'
+        ctx.fillText(String(this._tempHi), cx + 4, cy + 33)
+      } else if (lbl !== '') {
+        ctx.fillStyle = color; ctx.font = '600 11px ' + FONT_UI
+        ctx.fillText(lbl, cx, cy + 33)
+      }
+
+      this._arcCache[id] = cacheKey
+    } catch (e) {}
+  },
+
+  // --- User Tap Interactions ---
+  onTapStudioSync() {
+    if (this.isAod) return
+    this._manualSyncUntil = Date.now() + 13000
+    if (this._linkTimer) { clearTimeout(this._linkTimer); this._linkTimer = null; this.scheduleStudioLink(0); return }
+    requestAllSync()
+  },
+
+  onTapMidCard() {
+    if (this.isAod) return
+    const cur = this.currentMidCardId()
+    if (this.stackCount > 1) {
+      this._stackIdx = (this._stackIdx + 1) % this.stackCount
+      this.refreshViewData(); this.redrawMidCard(true)
+    } else if (cur === 'diet' || cur === 'diet_net') {
+      this.onTapStudioSync()
+    }
+  },
+
+  onTapMidLeft() {
+    if (this.isAod) return
+    const cur = this.currentMidCardId()
+    if (cur === 'water') {
+      sendWaterDelta(-250, Number(this._cardData.waterMl || 0))
+      this.scheduleStudioLink(0)
+    } else if (cur === 'pomodoro') {
+      if (this._pomoRunning) {
+        this.updatePomoRemaining()
+        this.stopPomoTimer()
+        this._pomoRunning = false
+      }
+      else { if (this._pomoLeftSec <= 0) this._pomoLeftSec = 1500; this._pomoRunning = true; this.startPomoTimer() }
+      this.refreshViewData(); this.redrawMidCard(true)
+    }
+  },
+
+  onTapMidRight() {
+    if (this.isAod) return
+    const cur = this.currentMidCardId()
+    if (cur === 'water') {
+      sendWaterDelta(250, Number(this._cardData.waterMl || 0))
+      this.scheduleStudioLink(0)
+    } else if (cur === 'pomodoro') {
+      this.stopPomoTimer(); this._pomoRunning = false; this._pomoLeftSec = 1500
+      this.refreshViewData(); this.redrawMidCard(true); this.flashDiag('番茄钟已重置', this.cPri)
+    }
+  },
+
+  onDismissLive() {
+    if (this._live) dismissStudioLive(this._live.id, this._live.expiresAt)
+  },
+
+  startPomoTimer() {
+    this._pomoEndsAt = Date.now() + this._pomoLeftSec * 1000
+    this.resumePomoTimer()
+  },
+
+  updatePomoRemaining() {
+    this._pomoLeftSec = Math.max(0, Math.ceil((this._pomoEndsAt - Date.now()) / 1000))
+  },
+
+  resumePomoTimer() {
+    this.stopPomoTimer()
+    if (!this._pomoRunning || this._hidden || this.isAod) return
+    const tick = () => {
+      this._pomoTimer = null
+      if (!this._pomoRunning || this._hidden || this.isAod) return
+      this.updatePomoRemaining()
+      if (this._pomoLeftSec === 0) {
+        this._pomoRunning = false
+        this.flashDiag('番茄专注完成！', '#30D158')
+      } else {
+        const untilNextSecond = this._pomoEndsAt - Date.now() - (this._pomoLeftSec - 1) * 1000
+        this._pomoTimer = setTimeout(tick, Math.max(1, untilNextSecond))
+      }
+      this.refreshViewData()
+      this.redrawMidCard(true)
+    }
+    tick()
+  },
+
+  stopPomoTimer() {
+    if (this._pomoTimer) { clearTimeout(this._pomoTimer); this._pomoTimer = null }
+  },
+
+  onTapRing(idx) {
+    if (this.isAod) return
+    const type = (this.cfg.rings && this.cfg.rings[idx]) || 'battery'
+    if (type === 'heart') { this.refreshHeartRate(true); this.flashDiag('读取心率…', '#FF375F') }
+    else if (type === 'weather' || type === 'aqi' || type === 'uv') {
+      try { event.publish({ eventName: 'usual.event.WEATHER_GET', options: { params: {}, permissions: ['all'] } }) } catch (e) {}
+      this.refreshWeather(); this.flashDiag('刷新天气信息', '#FFD60A')
+    } else if (type === 'diet') {
+      this.onTapStudioSync()
+    } else if (type === 'battery') {
+      this.refreshBattery(); this.flashDiag('电量 ' + displayMetric(this._batPct, '%'), '#30D158')
+    }
+  },
+
+  onTapRuler(side) {
+    if (this.isAod) return
+    const key = side === 'left' ? this.cfg.leftRuler : this.cfg.rightRuler
+    if (key === 'heart') this.refreshHeartRate(true)
+    const met = this.rulerMetric(side)
+    this.flashDiag(met.title + ' · ' + met.status, this.cPri)
+  },
+}
+</script>
+
+<style>
+  .wrap { width: 390px; height: 450px; background-color: #000000; }
+  .container { width: 390px; height: 450px; background-color: #000000; }
+  .full-bg { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+  .sec-top { position: absolute; left: 0px; top: 0px; width: 390px; height: 112px; }
+  .sec-bot { position: absolute; left: 0px; top: 338px; width: 390px; height: 112px; }
+  .sec-l { position: absolute; left: 0px; top: 112px; width: 32px; height: 226px; }
+  .sec-r { position: absolute; left: 358px; top: 112px; width: 32px; height: 226px; }
+  .sec-anchor { position: absolute; left: 193px; top: 23px; width: 4px; height: 4px; border-radius: 2px; }
+  .sec-bead { position: absolute; width: 6px; height: 6px; border-radius: 3px; }
+
+  .ruler-l { position: absolute; left: 0px; top: 0px; width: 82px; height: 450px; }
+  .ruler-r { position: absolute; left: 308px; top: 0px; width: 82px; height: 450px; }
+  .ruler-top-l { position: absolute; left: 64px; top: 14px; width: 68px; height: 18px; line-height: 18px; font-size: 12px; font-weight: bold; text-align: left; }
+  .ruler-top-r { position: absolute; left: 258px; top: 14px; width: 68px; height: 18px; line-height: 18px; font-size: 12px; font-weight: bold; text-align: right; }
+  .ruler-bot-l { position: absolute; left: 64px; top: 418px; width: 68px; height: 18px; line-height: 18px; font-size: 12px; font-weight: bold; text-align: left; }
+  .ruler-bot-r { position: absolute; left: 258px; top: 418px; width: 68px; height: 18px; line-height: 18px; font-size: 12px; font-weight: bold; text-align: right; }
+
+  .date-txt { position: absolute; left: 55px; width: 280px; height: 24px; font-size: 16px; font-weight: bold; text-align: center; }
+  .info-wk { position: absolute; width: 76px; height: 22px; font-size: 16px; font-weight: bold; text-align: center; }
+  .info-day { position: absolute; width: 76px; height: 48px; font-size: 40px; font-weight: bold; text-align: center; }
+
+  .time-std { position: absolute; left: 0px; width: 390px; }
+  .dig-std { position: absolute; top: 0px; }
+  .time-tall-full { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+  .dig-tall { position: absolute; height: 176px; }
+
+  .tall-sub { position: absolute; left: 55px; top: 404px; width: 280px; height: 24px; font-size: 15px; font-weight: bold; text-align: center; }
+  .flux-pill { position: absolute; left: 54px; top: 396px; width: 282px; height: 32px; border-radius: 16px; background-color: rgba(0,0,0,0.52); border-width: 1px; border-color: rgba(255,255,255,0.22); }
+  .flux-pill-txt { position: absolute; left: 10px; top: 6px; width: 262px; height: 20px; font-size: 13px; font-weight: bold; color: #F5F5F7; text-align: center; }
+
+  .mid-slot { position: absolute; height: 106px; }
+  .mid-canvas { position: absolute; left: 0px; top: 0px; height: 106px; }
+
+  .mid-tap-main { position: absolute; left: 0px; top: 0px; height: 106px; }
+  .mid-btn-l { position: absolute; left: 8px; top: 58px; width: 120px; height: 44px; }
+  .mid-btn-r { position: absolute; right: 8px; top: 20px; width: 88px; height: 78px; }
+  .mid-btn-dismiss { position: absolute; right: 4px; top: 4px; width: 72px; height: 32px; }
+
+  .sub-slot { position: absolute; width: 92px; height: 92px; }
+  .ring-cv { position: absolute; left: 0px; top: 0px; width: 92px; height: 92px; }
+  .sub-tap { position: absolute; left: 0px; top: 0px; width: 92px; height: 92px; }
+
+  .tap-sync { position: absolute; left: 75px; top: 410px; width: 240px; height: 34px; }
+  .bot-diag { position: absolute; left: 55px; top: 422px; width: 280px; height: 20px; font-size: 12px; font-weight: bold; text-align: center; }
+
+  .tap-ruler-l { position: absolute; left: 0px; top: 0px; width: 58px; height: 450px; }
+  .tap-ruler-r { position: absolute; left: 332px; top: 0px; width: 58px; height: 450px; }
+</style>

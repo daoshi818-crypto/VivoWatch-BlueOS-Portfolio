@@ -1,0 +1,1459 @@
+<template>
+  <stack class="wrap">
+    <!-- Active Watchface (390x450) -->
+    <stack class="container" show="{{!isAod}}">
+      <canvas id="bgCanvas" class="full-cv" show="{{viewMode !== 'inwave_face'}}"></canvas>
+
+      <!-- ================= MODE 1: APPLE WATCH INFOGRAPH × PULSEPET v2.3 ================= -->
+      <stack class="layer" show="{{viewMode === 'inwave_face'}}">
+        <text class="info-week">{{infoWeek}}</text>
+        <text class="info-day">{{infoDay}}</text>
+        <image class="info-digit" style="left: {{digit0X}}px; width: {{digit0W}}px;" src="{{digit0Src}}"></image>
+        <image class="info-digit" style="left: {{digit1X}}px; width: {{digit1W}}px;" src="{{digit1Src}}"></image>
+        <image class="info-digit" style="left: {{digit2X}}px; width: {{digit2W}}px;" src="{{digit2Src}}"></image>
+        <image class="info-digit" style="left: {{digit3X}}px; width: {{digit3W}}px;" src="{{digit3Src}}"></image>
+        <image class="info-digit" style="left: {{digit4X}}px; width: {{digit4W}}px;" src="{{digit4Src}}"></image>
+
+        <!-- Transparent Pure-OLED Middle Stress Section (Zero Duplicate Pet Bitmaps) -->
+        <image class="info-pet" style="left: {{petLeft}}px; top: {{petTop}}px; width: {{petW}}px; height: {{petH}}px;" src="{{activeSprite}}"></image>
+        <image class="info-fx" show="{{fxVisible}}" src="{{fxSrc}}"></image>
+        <text class="info-title" style="color: {{pressureColor}};">{{pressureLabel}}</text>
+        <text class="info-detail">{{pressureDetail}}</text>
+        <image class="pressure-track" src="/assets/infograph/pressure-track.png"></image>
+        <div class="pressure-marker" show="{{hasSample}}" style="left: {{markerX}}px;">
+          <div class="pressure-core" style="background-color: {{pressureColor}};"></div>
+        </div>
+        <div class="pet-hit" onclick="onTapPet"></div>
+        <div class="info-hit" onclick="onOpenWatchStressApp"></div>
+
+        <!-- Bottom 3 Apple Modular Proven 92x92 Graphic Circular Complications -->
+        <canvas id="ring0" class="ring-cv" style="left: 34px;" onclick="onRingTap(0)"></canvas>
+        <canvas id="ring1" class="ring-cv" style="left: 149px;" onclick="onRingTap(1)"></canvas>
+        <canvas id="ring2" class="ring-cv" style="left: 264px;" onclick="onRingTap(2)"></canvas>
+      </stack>
+
+      <!-- ================= MODE 2: INWAVE IMMERSIVE WATCH VIEW ================= -->
+      <stack class="layer" show="{{viewMode === 'inwave_app'}}">
+        <text class="app-time">{{timeText}}</text>
+        <image class="app-sprite" style="left: {{appPetLeft}}px; top: {{appPetTop}}px;" src="{{activeSprite}}" onclick="onTapPet"></image>
+        <image class="app-fx" show="{{fxVisible}}" src="{{fxSrc}}"></image>
+        <text class="app-status" style="color: {{pressureColor}};" onclick="onOpenWatchStressApp">{{pressureLabel}}</text>
+        <text class="app-hrv" onclick="onOpenWatchStressApp">{{pressureDetail}}</text>
+        <text class="app-tip" show="{{hasSample}}" onclick="onOpenWatchStressApp">{{pressureTip}}</text>
+        <div class="btn-tl" onclick="onTapBackToFace"></div>
+        <div class="btn-br" onclick="onTapSwitchToGrow"></div>
+      </stack>
+
+      <!-- ================= MODE 3: GROW 270deg STRESS RING THEME ================= -->
+      <stack class="layer" show="{{viewMode === 'grow_ring'}}">
+        <text class="gr-time">{{timeText}}</text>
+        <text class="gr-tag">压力指数</text>
+        <image class="gr-sprite" style="left: {{grPetLeft}}px; top: {{grPetTop}}px;" src="{{activeSprite}}" onclick="onTapPet"></image>
+        <image class="gr-fx" show="{{fxVisible}}" src="{{fxSrc}}"></image>
+        <text class="gr-score" onclick="onOpenWatchStressApp">{{scoreText}}</text>
+        <div class="btn-tl" onclick="onTapBackToFace"></div>
+        <div class="btn-tr" onclick="onTapCycleTheme"></div>
+      </stack>
+
+      <text class="toast" show="{{toastMsg !== ''}}">{{toastMsg}}</text>
+    </stack>
+
+    <!-- AOD Low-Power OLED Mode -->
+    <stack class="container" show="{{isAod}}">
+      <text class="aod-time">{{timeText}}</text>
+      <text class="aod-sub">{{pressureDetail}}</text>
+    </stack>
+  </stack>
+</template>
+
+<script>
+import battery from '@blueos.hardware.battery'
+import sensor from '@blueos.hardware.sensor.sensor'
+import health from '@blueos.health.health'
+import {
+  healthType,
+  extractHealthSample,
+  DIAL_HEALTH_SPECS,
+  loadHealthDialModule,
+  readHealthDialMetric,
+} from './health.js'
+import event from '@blueos.app.event.eventManager'
+import storage from '@blueos.storage.storage'
+import router from '@blueos.app.appmanager.router'
+import {
+  THEME_ORDER,
+  STRESS_TIERS,
+  RING_LABELS,
+  PASTEL_STOPS,
+  CONFIG_EVENT,
+  SHARED_STATE_EVENT,
+  GLOBAL_STATE_KEY,
+  WATCH_APP_URI,
+  defaultConfig,
+  sanitizeConfig,
+  classifyStressScore,
+  describeStressEmotion,
+  getThemePack,
+  loadPulseConfig,
+  savePulseConfig,
+} from './config.js'
+
+const STRESS_READ_INTERVAL_MS = 30 * 1000
+const HEART_READ_INTERVAL_MS = 60 * 1000
+const HEART_LISTEN_INTERVAL_MS = 60 * 1000
+const HEART_LISTEN_TIMEOUT_MS = 15 * 1000
+
+const PET_BASE_LEFT = 35
+const PET_BASE_TOP = 164
+const PET_BASE_SIZE = 92
+const APP_PET_BASE_LEFT = 115
+const APP_PET_BASE_TOP = 124
+const GR_PET_BASE_LEFT = 123
+const GR_PET_BASE_TOP = 146
+
+const WAKE_FRAME_MS = 145
+const WAKE_CYCLE_FRAMES = [1, 2, 3, 0, 1, 2, 3, 0]
+const TAP_CYCLE_FRAMES = [1, 2, 3, 0]
+const GENTLE_FRAME_MS = 950
+const GENTLE_MAX_STEPS = 10
+
+const TIER_POSES = {
+  excellent: [[0, 0, 0, 0], [1, -7, -4, 6], [0, 4, 6, -5], [-1, -4, -2, 3]],
+  normal: [[0, 0, 0, 0], [1, -4, -2, 3], [-1, 2, 2, -2], [0, -2, -1, 2]],
+  stress: [[0, 0, 0, 0], [-3, 2, 3, -3], [3, 1, 2, -2], [-2, 2, 3, -3]],
+  overload: [[0, 0, 0, 0], [-4, -2, 4, 4], [4, -1, 2, 2], [-3, -3, 5, 5]],
+}
+
+const THERMAL_STOPS = [
+  [56, 200, 250],
+  [48, 209, 88],
+  [255, 214, 10],
+  [255, 149, 0],
+  [255, 69, 58],
+]
+
+const CN_WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const FONT_NUM = '"SF Pro Rounded", "Helvetica Neue", sans-serif'
+const FONT_UI = '"PingFang SC", "Microsoft YaHei", sans-serif'
+
+function pad2(n) { return n < 10 ? '0' + n : '' + n }
+function clamp01(v) { return !v || v < 0 ? 0 : (v > 1 ? 1 : v) }
+
+function finiteMetric(raw) {
+  if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) return null
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : null
+}
+
+function displayMetric(value, suffix = '') {
+  return value == null ? '—' : String(value) + suffix
+}
+
+function rgbaHex(hex, a) {
+  const s = (hex || '#FFFFFF').replace('#', '')
+  if (s.length !== 6) return 'rgba(255,255,255,' + a + ')'
+  const r = parseInt(s.slice(0, 2), 16)
+  const g = parseInt(s.slice(2, 4), 16)
+  const b = parseInt(s.slice(4, 6), 16)
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'
+}
+
+function sampleRgb(stops, t) {
+  const pos = clamp01(t) * (stops.length - 1)
+  const idx = Math.min(stops.length - 2, Math.floor(pos))
+  const f = pos - idx
+  const c0 = stops[idx], c1 = stops[idx + 1]
+  return 'rgb(' +
+    Math.round(c0[0] + (c1[0] - c0[0]) * f) + ',' +
+    Math.round(c0[1] + (c1[1] - c0[1]) * f) + ',' +
+    Math.round(c0[2] + (c1[2] - c0[2]) * f) + ')'
+}
+
+function formatSampleClock(ts, fallbackNow) {
+  const d = (ts && ts > 1000000000) ? new Date(ts < 100000000000 ? ts * 1000 : ts) : (fallbackNow || new Date())
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+}
+
+// Pure BlueOS-safe vector heart reused directly from Apple Modular Studio (zero save/translate/bezierCurveTo)
+function drawVectorHeart(ctx, cx, cy, size, color) {
+  const r = size * 0.27
+  const lx = cx - r * 0.92
+  const rx = cx + r * 0.92
+  const ty = cy - r * 0.35
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.arc(lx, ty, r, 0, Math.PI * 2)
+  ctx.arc(rx, ty, r, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(lx - r * 0.94, ty + r * 0.30)
+  ctx.lineTo(cx, cy + size * 0.48)
+  ctx.lineTo(rx + r * 0.94, ty + r * 0.30)
+  ctx.closePath()
+  ctx.fill()
+}
+
+function drawSparkle4(ctx, cx, cy, r, color) {
+  ctx.save(); ctx.fillStyle = color; ctx.beginPath()
+  ctx.moveTo(cx, cy - r)
+  ctx.quadraticCurveTo(cx + r * 0.16, cy - r * 0.16, cx + r, cy)
+  ctx.quadraticCurveTo(cx + r * 0.16, cy + r * 0.16, cx, cy + r)
+  ctx.quadraticCurveTo(cx - r * 0.16, cy + r * 0.16, cx - r, cy)
+  ctx.quadraticCurveTo(cx - r * 0.16, cy - r * 0.16, cx, cy - r)
+  ctx.closePath(); ctx.fill(); ctx.restore()
+}
+
+function drawBackChevron(ctx, cx, cy, color) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  ctx.beginPath(); ctx.moveTo(cx + 3, cy - 7); ctx.lineTo(cx - 4, cy); ctx.lineTo(cx + 3, cy + 7); ctx.stroke()
+  ctx.restore()
+}
+
+function drawPaletteIcon(ctx, cx, cy, color) {
+  ctx.save(); ctx.translate(cx, cy)
+  ctx.strokeStyle = color; ctx.lineWidth = 2.0
+  ctx.beginPath(); ctx.arc(0, 0, 9.2, 0.25 * Math.PI, 1.92 * Math.PI); ctx.stroke()
+  ctx.fillStyle = color
+  const dots = [[-3.5, -2.5], [0, -4.5], [3.5, -1.8], [-2.5, 2.8]]
+  for (let i = 0; i < dots.length; i++) {
+    ctx.beginPath(); ctx.arc(dots[i][0], dots[i][1], 1.5, 0, Math.PI * 2); ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawListMenuIcon(ctx, cx, cy, color) {
+  ctx.save(); ctx.translate(cx, cy)
+  ctx.strokeStyle = color; ctx.lineWidth = 2.1; ctx.lineCap = 'round'
+  const ys = [-5, 0, 5]
+  for (let i = 0; i < ys.length; i++) {
+    ctx.beginPath(); ctx.moveTo(-7, ys[i]); ctx.lineTo(7, ys[i]); ctx.stroke()
+  }
+  ctx.restore()
+}
+
+export default {
+  data() {
+    const cfg = defaultConfig()
+    const pack = getThemePack(cfg.activeTheme)
+    return {
+      isAod: false,
+      cfg,
+      viewMode: cfg.viewMode,
+      activeTheme: cfg.activeTheme,
+      timeText: '10:09',
+      stressScore: null,
+      measuredAt: '',
+      hasSample: false,
+      scoreText: '—',
+      pressureLabel: '萌宠压力',
+      pressureDetail: '暂无样本',
+      pressureTip: '',
+      pressureColor: '#B5BED1',
+      markerX: 138,
+      infoWeek: '',
+      infoDay: '',
+      digit0X: 0, digit0W: 0, digit0Src: '/assets/infograph/d0.png',
+      digit1X: 0, digit1W: 0, digit1Src: '/assets/infograph/d0.png',
+      digit2X: 0, digit2W: 0, digit2Src: '/assets/infograph/d0.png',
+      digit3X: 0, digit3W: 0, digit3Src: '/assets/infograph/d0.png',
+      digit4X: 0, digit4W: 0, digit4Src: '/assets/infograph/d0.png',
+      petLeft: PET_BASE_LEFT,
+      petTop: PET_BASE_TOP,
+      petW: PET_BASE_SIZE,
+      petH: PET_BASE_SIZE,
+      appPetLeft: APP_PET_BASE_LEFT,
+      appPetTop: APP_PET_BASE_TOP,
+      grPetLeft: GR_PET_BASE_LEFT,
+      grPetTop: GR_PET_BASE_TOP,
+      petFrame: 0,
+      fxVisible: false,
+      fxSrc: '/assets/infograph/fx/normal_0.png',
+      ring0Value: '—',
+      ring1Value: '—',
+      ring2Value: '—',
+      tierId: 'normal',
+      activeSprite: pack.sprites.normal,
+      toastMsg: '',
+    }
+  },
+
+  onInit() {
+    this._ready = false
+    this._active = false
+    this._hidden = false
+    this._subs = []
+    this._toastTimer = null
+    this._bgCache = ''
+    this._arcCache = { ring0: '', ring1: '', ring2: '' }
+    this._lastStressFetch = 0
+    this._lastHrFetch = 0
+    this._lastHrListen = 0
+    this._hrRequest = 0
+    this._hrSampleEpoch = 0
+    this._hrSession = null
+    this._stressRequest = 0
+    this._stressTimer = null
+    this._sampleEpoch = 0
+    this._sharedReadRevision = 0
+    this._configRevision = 0
+    this._petTimer = null
+    this._petAnimGen = 0
+    this._petPlayed = false
+    this._is24Hour = true
+    this._healthDial = null
+    this._healthDialSub = { heart: false, stress: false }
+    this._onBodySubscribed = false
+
+    // Shared Apple Modular + OrbitD telemetry state
+    this._battery = null
+    this._hr = null
+    this._steps = null
+    this._kcalAct = null
+    this._exMin = null
+    this._standHr = null
+    this._targetSteps = 8000
+    this._targetKcal = 400
+    this._targetExMin = 30
+    this._targetStandHr = 12
+    this._tempCur = null
+    this._tempLo = null
+    this._tempHi = null
+    this._tempPct = 0
+
+    this.initScreenStatus()
+    this.initTimeFormat()
+    this.loadLocalConfig()
+    this.refreshClock()
+    this.initTodayActivity()
+    this.initWeather()
+    this.syncDerivedState()
+
+    this.sub('usual.event.TIME_TICK', () => {
+      this.refreshClock()
+      this.updateRings(false)
+      this.refreshHeartRate(false)
+    })
+    this.sub('usual.event.DATE_CHANGED', () => {
+      this.refreshClock()
+      this.updateRings(false)
+    })
+    this.sub('usual.event.TIME_CHANGED', () => {
+      this.refreshClock()
+      this.updateRings(false)
+    })
+    this.sub('usual.event.TIME_FORMAT', () => {
+      this.updateTimeFormat()
+    })
+    this.sub('usual.event.SCREEN_PRE_ON', () => this.onScreenPreOn())
+    this.sub('usual.event.SCREEN_AOD', () => this.onScreenAod())
+    this.sub('usual.event.SCREEN_ON', () => this.onScreenOn())
+    this.sub('usual.event.SCREEN_OFF', () => this.onScreenOff())
+    this.sub('usual.event.BATTERY_CHANGED', () => this.refreshBattery())
+    this.sub(CONFIG_EVENT, (e) => {
+      const p = e && e.params
+      if (p && p.config) {
+        this._configRevision++
+        this.cfg = sanitizeConfig(p.config)
+        this.applyConfig(true)
+      } else {
+        this.loadLocalConfig()
+      }
+    })
+    this.sub(SHARED_STATE_EVENT, (e) => {
+      const p = e && e.params
+      if (p) {
+        this._sharedReadRevision++
+        this.applyWatchAppState(p)
+      }
+    })
+  },
+
+  onReady() {
+    this._ready = true
+    if (!this.isAod) this.wake(false)
+  },
+  onShow() { this.wake(false) },
+  onScreenOn() { this.wake(true) },
+  onScreenOff() { this.onHide() },
+  onScreenAod() {
+    this.isAod = true
+    this.onHide()
+    this.refreshClock()
+  },
+  onScreenPreOn() {
+    const now = this._overrideNow || new Date()
+    this.refreshClock(now)
+    this.refreshBatterySync()
+    this.readTodayTargets()
+    this.readStoredActivity(true)
+    this.refreshWeather(true)
+    const metrics = this.cfg.rings.indexOf('heart') !== -1 ? ['heart', 'stress'] : ['stress']
+    this.readHealthDialSync(metrics, true)
+    this.syncDerivedState(true)
+    this.resetPetPose()
+    this.updateRingValues()
+    if (this._ready && !this.isAod) {
+      this.redrawVisibleNow()
+    }
+  },
+  initScreenStatus() {
+    try {
+      if (typeof storage.getSync === 'function') {
+        const state = storage.getSync({ key: 'settings.SCREEN_STATE', global: true })
+        if (state === 'aod') {
+          this.isAod = true
+          this._hidden = true
+        }
+      }
+    } catch (e) {}
+  },
+  initTimeFormat() {
+    this.updateTimeFormat(true)
+  },
+  updateTimeFormat(silent) {
+    try {
+      if (typeof storage.getSync === 'function') {
+        const raw = storage.getSync({ key: 'settings.TIME_FORMAT', global: true })
+        this._is24Hour = (raw == null || raw === '') ? true : (String(raw) === '1' || raw === 1 || raw === true)
+      }
+    } catch (e) {}
+    if (!silent) this.refreshClock()
+  },
+  wake(syncClock) {
+    if (this._active && !this._hidden && !this.isAod) {
+      if (syncClock) {
+        this.refreshClock()
+        const metrics = this.cfg.rings.indexOf('heart') !== -1 ? ['heart', 'stress'] : ['stress']
+        this.readHealthDialSync(metrics, false)
+        this.updateRings(false)
+      }
+      return
+    }
+    this._hidden = false
+    this.isAod = false
+    this.refreshClock()
+    if (!this._ready) return
+    this._active = true
+    this.loadLocalConfig(() => this.loadSharedWatchAppState())
+    this.refreshBattery()
+    this.refreshWeather()
+    this.readTodayTargets()
+    this.readStoredActivity()
+    this.syncHealthDialSubscriptions()
+    this.scheduleStressRead()
+    this.refreshHeartRate(false)
+    this.redrawAll(false)
+    this.playPetOnce(false)
+  },
+  onHide() {
+    this._active = false
+    this._hidden = true
+    this._hrRequest++
+    this._stressRequest++
+    if (this._stressTimer != null) clearTimeout(this._stressTimer)
+    this._stressTimer = null
+    this.stopOneShotHr()
+    this.stopHealthDialSubscriptions()
+    this.pausePet()
+  },
+  onDestroy() {
+    this.onHide()
+    this._ready = false
+    this._configRevision++
+    this._sharedReadRevision++
+    if (this._toastTimer) clearTimeout(this._toastTimer)
+    for (let i = 0; i < this._subs.length; i++) {
+      try { event.unsubscribe({ id: this._subs[i] }) } catch (e) {}
+    }
+  },
+
+  // --- Ultra-Lean Low-Power Motion Engine (Zero Duplicate Bitmaps) ---
+  canAnimatePet() {
+    if (!this._ready || this._hidden || this.isAod) return false
+    if (this.cfg.animMode === 'static') return false
+    if (this._battery != null && this._battery <= 20) return false
+    return true
+  },
+  resetPetPose() {
+    this.petFrame = 0
+    this.petLeft = PET_BASE_LEFT
+    this.petTop = PET_BASE_TOP
+    this.petW = PET_BASE_SIZE
+    this.petH = PET_BASE_SIZE
+    this.appPetLeft = APP_PET_BASE_LEFT
+    this.appPetTop = APP_PET_BASE_TOP
+    this.grPetLeft = GR_PET_BASE_LEFT
+    this.grPetTop = GR_PET_BASE_TOP
+    this.fxVisible = false
+  },
+  pausePet() {
+    this._petAnimGen++
+    if (this._petTimer != null) clearTimeout(this._petTimer)
+    this._petTimer = null
+    this._petPlayed = false
+    this.resetPetPose()
+  },
+  applyPetFrame(frameIdx, fxIdx, showFx) {
+    const poses = TIER_POSES[this.tierId] || TIER_POSES.normal
+    const p = poses[frameIdx] || poses[0]
+    const dx = p[0], dy = p[1], dw = p[2], dh = p[3]
+    this.petFrame = frameIdx
+    this.petW = PET_BASE_SIZE + dw
+    this.petH = PET_BASE_SIZE + dh
+    this.petLeft = PET_BASE_LEFT + dx - Math.round(dw / 2)
+    this.petTop = PET_BASE_TOP + dy - Math.round(dh / 2)
+    this.appPetLeft = APP_PET_BASE_LEFT + dx * 2
+    this.appPetTop = APP_PET_BASE_TOP + dy * 2
+    this.grPetLeft = GR_PET_BASE_LEFT + dx * 2
+    this.grPetTop = GR_PET_BASE_TOP + dy * 2
+    this.fxSrc = '/assets/infograph/fx/' + this.tierId + '_' + (fxIdx % 4) + '.png'
+    this.fxVisible = !!showFx && this.cfg.showSparkles !== false
+  },
+  playPetOnce(interactive) {
+    if (!interactive && this._petPlayed) return
+    if (!this.canAnimatePet()) { this.resetPetPose(); return }
+    if (this._petTimer != null) clearTimeout(this._petTimer)
+    this._petTimer = null
+    if (!interactive) this._petPlayed = true
+
+    const gen = ++this._petAnimGen
+    const seq = interactive ? TAP_CYCLE_FRAMES : WAKE_CYCLE_FRAMES
+    const mode = this.cfg.animMode
+
+    const startGentleLoop = (stepIdx) => {
+      this._petTimer = null
+      if (gen !== this._petAnimGen || !this.canAnimatePet() || this.cfg.animMode !== 'gentle') {
+        this.resetPetPose()
+        return
+      }
+      if (stepIdx >= GENTLE_MAX_STEPS) {
+        this.resetPetPose()
+        return
+      }
+      const gentleFrames = [1, 0, 2, 0]
+      const f = gentleFrames[stepIdx % gentleFrames.length]
+      this.applyPetFrame(f, stepIdx % 4, f !== 0)
+      this._petTimer = setTimeout(() => startGentleLoop(stepIdx + 1), GENTLE_FRAME_MS)
+    }
+
+    const runStep = (i) => {
+      this._petTimer = null
+      if (gen !== this._petAnimGen || !this.canAnimatePet()) {
+        this.resetPetPose()
+        return
+      }
+      const f = seq[i]
+      const isLast = i + 1 >= seq.length
+      this.applyPetFrame(f, i % 4, !isLast)
+      if (!isLast) {
+        this._petTimer = setTimeout(() => runStep(i + 1), WAKE_FRAME_MS)
+      } else if (!interactive && mode === 'gentle') {
+        this._petTimer = setTimeout(() => startGentleLoop(0), GENTLE_FRAME_MS)
+      } else {
+        this.resetPetPose()
+      }
+    }
+
+    this._petTimer = setTimeout(() => runStep(0), interactive ? 20 : 120)
+  },
+  onTapPet() {
+    if (this._hidden || this.isAod) return
+    if (this.canAnimatePet()) {
+      this.playPetOnce(true)
+    } else {
+      this.onOpenWatchStressApp()
+    }
+  },
+
+  sub(name, cb) {
+    try {
+      const id = event.subscribe({ eventName: name, callback: cb })
+      if (typeof id === 'number') this._subs.push(id)
+    } catch (e) {}
+  },
+
+  // --- Reused Proven Apple Modular + OrbitD Native Data Bindings ---
+  applyBatteryReading(res, fractional, silent) {
+    if (!res || !Number.isFinite(res.level)) return
+    const level = res.level
+    this._battery = Math.round(Math.max(0, Math.min(100, fractional && level <= 1 ? level * 100 : level)))
+    if (this._battery <= 20 && this._petTimer != null) this.pausePet()
+    if (!silent) this.updateRings(false)
+  },
+
+  refreshBatterySync() {
+    try {
+      if (typeof battery.getStatusSync === 'function') {
+        this.applyBatteryReading(battery.getStatusSync(), true, true)
+      }
+    } catch (e) {}
+  },
+
+  refreshBattery() {
+    if (!this._ready || this._hidden || this.isAod) return
+    try {
+      if (typeof battery.getStatus === 'function') battery.getStatus({ success: (res) => this.applyBatteryReading(res, true, false) })
+      else if (typeof battery.getStatusSync === 'function') this.applyBatteryReading(battery.getStatusSync(), true, false)
+      else if (typeof battery.getInfo === 'function') battery.getInfo({ success: (res) => this.applyBatteryReading(res, false, false) })
+    } catch (e) {}
+  },
+
+  initWeather() {
+    this.refreshWeather()
+    this.sub('event.weather.UPDATE', () => { this.refreshWeather() })
+    try { event.publish({ eventName: 'usual.event.WEATHER_GET', options: { params: {}, permissions: ['all'] } }) } catch (e) {}
+  },
+
+  refreshWeather(silent) {
+    let w = null
+    try {
+      if (typeof storage.getSync === 'function') {
+        w = storage.getSync({ key: 'weather.WEATHER_INFO_G', global: true })
+        if (typeof w === 'string') {
+          try { w = JSON.parse(w) } catch (e) { w = null }
+        }
+      }
+    } catch (e) { w = null }
+    if (w && typeof w === 'object') {
+      if (w.UPDATE_TIME === 0 || w.DATA_AVAILABLE === false || w.SYNC_SWITCH === false) return
+      const cur = finiteMetric(w.CURRENT_TEMPERATURE)
+      const lo = finiteMetric(w.LOWEST_TEMPERATURE)
+      const hi = finiteMetric(w.MAXIMUM_TEMPERATURE != null ? w.MAXIMUM_TEMPERATURE : w.HIGHEST_TEMPERATURE)
+      this._tempCur = cur == null ? null : Math.round(cur)
+      this._tempLo = lo == null ? null : Math.round(lo)
+      this._tempHi = hi == null ? null : Math.round(hi)
+      this._tempPct = cur == null || lo == null || hi == null ? 0 : Math.round(clamp01((cur - lo) / Math.max(1, hi - lo)) * 100)
+      if (!silent) this.updateRings(false)
+    }
+  },
+
+  initTodayActivity() {
+    this.readTodayTargets()
+    this.readStoredActivity()
+    this.sub('usual.event.TODAY_DATA_CHANGE', (e) => { this.readTodayActivity(e && e.params) })
+    this.sub('usual.event.TODAY_TARGET_CHANGE', () => { this.readTodayTargets(); this.updateRings(false) })
+  },
+
+  readTodayTargets() {
+    try {
+      if (typeof storage.getSync !== 'function') return
+      const stepT = finiteMetric(storage.getSync({ key: 'health.TARGET_STEP', global: true }))
+      const kcalT = finiteMetric(storage.getSync({ key: 'health.TARGET_CALORIE', global: true }))
+      const sportT = finiteMetric(storage.getSync({ key: 'health.TARGET_SPORT', global: true }))
+      const standT = finiteMetric(storage.getSync({ key: 'health.TARGET_STAND', global: true }))
+      if (stepT != null && stepT > 0) this._targetSteps = Math.round(stepT)
+      if (kcalT != null && kcalT > 0) this._targetKcal = Math.round(kcalT)
+      if (sportT != null && sportT > 0) this._targetExMin = Math.round(sportT)
+      if (standT != null && standT > 0) this._targetStandHr = Math.round(standT)
+    } catch (e) {}
+  },
+
+  readStoredActivity(silent) {
+    try {
+      if (typeof storage.getSync === 'function') {
+        this.readTodayActivity(storage.getSync({ key: 'todayActivity.CURRENT_DATA', global: true }), silent)
+      }
+    } catch (e) {}
+  },
+
+  readTodayActivity(raw, silent) {
+    if (!raw) return
+    let obj = raw
+    if (typeof obj === 'string') {
+      try { obj = JSON.parse(obj) } catch (e) { return }
+    }
+    if (!obj) return
+    const kcal = finiteMetric(obj.calorie_value)
+    const steps = finiteMetric(obj.step_value)
+    const intensityMin = finiteMetric(obj.intensity_value)
+    const sportSec = finiteMetric(obj.sport_time)
+    const stand = finiteMetric(obj.standing_value != null ? obj.standing_value : obj.stand_hours)
+    if (kcal != null && kcal >= 0) this._kcalAct = Math.round(kcal / 1000)
+    if (steps != null && steps >= 0) this._steps = Math.round(steps)
+    if (intensityMin != null && intensityMin >= 0) this._exMin = Math.round(intensityMin)
+    else if (sportSec != null && sportSec >= 0) this._exMin = Math.round(sportSec / 60)
+    if (stand != null && stand >= 0) this._standHr = Math.round(stand)
+    if (!silent) this.updateRings(false)
+  },
+
+  // --- OrbitD / vivo Official Native Watchface Health Module (health_dial_module) ---
+  ensureHealthDial() {
+    if (!this._healthDial) this._healthDial = loadHealthDialModule()
+    return this._healthDial
+  },
+
+  readHealthDialSync(metrics, silent) {
+    const out = { available: false, heart: false, stress: false }
+    const dial = this.ensureHealthDial()
+    if (!dial) return out
+    out.available = true
+    const list = Array.isArray(metrics) ? metrics : ['heart', 'stress']
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i]
+      const sample = readHealthDialMetric(dial, m)
+      if (!sample) continue
+      if (m === 'heart') {
+        out.heart = true
+        this.acceptHeartRate(sample, silent)
+      } else if (m === 'stress') {
+        out.stress = true
+        this.acceptStress(sample.value, sample.ts, silent)
+      }
+    }
+    return out
+  },
+
+  syncHealthDialSubscriptions() {
+    const dial = this.ensureHealthDial()
+    if (!dial) return
+    const want = {
+      heart: this._active && !this._hidden && !this.isAod && this.cfg.rings.indexOf('heart') !== -1,
+      stress: this._active && !this._hidden && !this.isAod,
+    }
+    const keys = ['heart', 'stress']
+    for (let i = 0; i < keys.length; i++) {
+      const metric = keys[i]
+      const spec = DIAL_HEALTH_SPECS[metric]
+      if (!want[metric]) {
+        if (this._healthDialSub[metric]) {
+          this._healthDialSub[metric] = false
+          try { if (typeof dial.setSubStatus === 'function') dial.setSubStatus(spec.statusId, 0) } catch (e) {}
+          try { if (typeof dial.removeAllListener === 'function') dial.removeAllListener(spec.eventName) } catch (e) {}
+        }
+        continue
+      }
+      const initial = readHealthDialMetric(dial, metric)
+      if (initial) {
+        if (metric === 'heart') this.acceptHeartRate(initial)
+        else this.acceptStress(initial.value, initial.ts)
+      }
+      if (!this._healthDialSub[metric]) {
+        this._healthDialSub[metric] = true
+        try { if (typeof dial.setSubStatus === 'function') dial.setSubStatus(spec.statusId, 1) } catch (e) {}
+        try {
+          if (typeof dial.on === 'function') {
+            dial.on(spec.eventName, () => {
+              if (!this._active || this._hidden || this.isAod) return
+              if (metric === 'heart' && this.cfg.rings.indexOf('heart') === -1) return
+              const sample = readHealthDialMetric(dial, metric)
+              if (!sample) return
+              if (metric === 'heart') this.acceptHeartRate(sample)
+              else this.acceptStress(sample.value, sample.ts)
+            })
+          }
+        } catch (e) {}
+      }
+    }
+    if ((want.heart || want.stress) && !this._onBodySubscribed && typeof sensor.subscribeOnBodyState === 'function') {
+      this._onBodySubscribed = true
+      try {
+        sensor.subscribeOnBodyState({
+          callback: (ret) => {
+            if (!this._active || this._hidden || this.isAod) return
+            if (ret && ret.value) {
+              const activeMetrics = this.cfg.rings.indexOf('heart') !== -1 ? ['heart', 'stress'] : ['stress']
+              this.readHealthDialSync(activeMetrics, false)
+            }
+          },
+          fail: () => { this._onBodySubscribed = false },
+        })
+      } catch (e) {
+        this._onBodySubscribed = false
+      }
+    }
+  },
+
+  stopHealthDialSubscriptions() {
+    const dial = this._healthDial
+    const keys = ['heart', 'stress']
+    for (let i = 0; i < keys.length; i++) {
+      const metric = keys[i]
+      if (!this._healthDialSub[metric]) continue
+      this._healthDialSub[metric] = false
+      const spec = DIAL_HEALTH_SPECS[metric]
+      if (dial) {
+        try { if (typeof dial.setSubStatus === 'function') dial.setSubStatus(spec.statusId, 0) } catch (e) {}
+        try { if (typeof dial.removeAllListener === 'function') dial.removeAllListener(spec.eventName) } catch (e) {}
+      }
+    }
+    if (this._onBodySubscribed) {
+      this._onBodySubscribed = false
+      try { if (typeof sensor.unsubscribeOnBodyState === 'function') sensor.unsubscribeOnBodyState() } catch (e) {}
+    }
+  },
+
+  scheduleStressRead() {
+    if (!this._active) return
+    this.refreshStressSensor()
+    if (!this._active) return
+    const now = (this._overrideNow || new Date()).getTime()
+    const remaining = Math.max(0, now - this._lastStressFetch)
+    const timer = setTimeout(() => {
+      if (this._stressTimer !== timer) return
+      this._stressTimer = null
+      this.scheduleStressRead()
+    }, Math.max(1, STRESS_READ_INTERVAL_MS - remaining))
+    this._stressTimer = timer
+  },
+
+  refreshStressSensor() {
+    if (!this._active) return
+    const now = (this._overrideNow || new Date()).getTime()
+    if (now >= this._lastStressFetch && now - this._lastStressFetch < STRESS_READ_INTERVAL_MS) return
+    this._lastStressFetch = now
+    this.readHealthDialSync(['stress'], false)
+    const request = ++this._stressRequest
+    const stressType = healthType(health, 'stress')
+    const wantHr = this.cfg.rings.indexOf('heart') !== -1
+    const hrType = healthType(health, 'heart')
+    const afterStress = () => {
+      // Avoid concurrent BlueOS service.health IPC collisions by reading HR cleanly if still empty
+      if (request === this._stressRequest && this._active && wantHr && this._hr == null && !this._hrSession) {
+        this.refreshHeartRate(false)
+      }
+    }
+    try {
+      health.getRecentSamples({
+        dataTypes: [stressType],
+        success: (raw) => {
+          if (request !== this._stressRequest) return
+          const sample = extractHealthSample(raw, 'stress', stressType)
+          if (sample) this.acceptStress(sample.value, sample.ts)
+          // Also opportunistically accept HR if firmware returned multi-type array
+          if (wantHr) {
+            const hrSample = extractHealthSample(raw, 'heart', hrType)
+            if (hrSample) this.acceptHeartRate(hrSample)
+          }
+          afterStress()
+        },
+        fail: (_, code) => {
+          this.logHealthFailure('stress read', code)
+          afterStress()
+        },
+      })
+    } catch (e) {
+      this.logHealthFailure('stress read')
+      afterStress()
+    }
+  },
+
+  refreshHeartRate(force) {
+    if (!this._active || this.cfg.rings.indexOf('heart') === -1) return
+    // 1. Primary path (OrbitD / vivo official watchface runtime): health_dial_module.getHeartRate()
+    const dialRes = this.readHealthDialSync(['heart'], false)
+    if (dialRes.available) {
+      this.syncHealthDialSubscriptions()
+      if (dialRes.heart && !force) return
+    }
+    if (this._hrSession) {
+      if (!force) return
+      this.stopOneShotHr()
+    }
+    const now = (this._overrideNow || new Date()).getTime()
+    if (!force && now >= this._lastHrFetch && now - this._lastHrFetch < HEART_READ_INTERVAL_MS) return
+    this._lastHrFetch = now
+    const request = ++this._hrRequest
+    const type = healthType(health, 'heart')
+    const current = () => request === this._hrRequest && this._active && this.cfg.rings.indexOf('heart') !== -1
+    const fallback = () => {
+      if (!current()) return
+      if (!force && (this._hr !== null ||
+          (now >= this._lastHrListen && now - this._lastHrListen < HEART_LISTEN_INTERVAL_MS))) return
+      this._lastHrListen = now
+      this.startOneShotHr(type)
+    }
+    try {
+      health.getRecentSamples({
+        dataTypes: [type],
+        success: (raw) => {
+          if (!current()) return
+          const sample = extractHealthSample(raw, 'heart', type)
+          if (sample) this.acceptHeartRate(sample)
+          else fallback()
+        },
+        fail: (_, code) => {
+          if (current()) this.logHealthFailure('heart read', code)
+          fallback()
+        },
+      })
+    } catch (e) {
+      this.logHealthFailure('heart read')
+      fallback()
+    }
+  },
+
+  acceptHeartRate(sample, silent) {
+    const epoch = sample.ts > 0 && sample.ts < 1e12 ? sample.ts * 1000 : sample.ts
+    if (epoch && epoch < this._hrSampleEpoch) return
+    if (epoch) this._hrSampleEpoch = epoch
+    this._hr = sample.value
+    if (!silent) this.updateRings(false)
+  },
+
+  startOneShotHr(type) {
+    if (!this._active || this.cfg.rings.indexOf('heart') === -1 || this._hrSession) return
+    const session = {
+      type,
+      timer: setTimeout(() => {
+        if (this._hrSession !== session) return
+        this.logHealthFailure('heart subscription timeout')
+        this.stopOneShotHr()
+      }, HEART_LISTEN_TIMEOUT_MS),
+    }
+    this._hrSession = session
+    try {
+      health.subscribeSample({
+        dataType: type,
+        callback: (raw) => {
+          if (this._hrSession !== session) return
+          const sample = extractHealthSample(raw, 'heart', type)
+          if (!sample) return
+          this.stopOneShotHr()
+          this.acceptHeartRate(sample)
+        },
+        fail: (_, code) => {
+          if (this._hrSession !== session) return
+          this.logHealthFailure('heart subscription', code)
+          this.stopOneShotHr()
+        },
+      })
+    } catch (e) {
+      this.logHealthFailure('heart subscription')
+      this.stopOneShotHr()
+    }
+  },
+
+  logHealthFailure(operation, code) {
+    console.warn('[PulsePet] ' + operation + ' unavailable' + (Number.isFinite(code) ? ' (' + code + ')' : ''))
+  },
+
+  stopOneShotHr() {
+    const session = this._hrSession
+    if (!session) return
+    this._hrSession = null
+    clearTimeout(session.timer)
+    try { health.unsubscribeSample({ dataType: session.type }) } catch (e) {}
+  },
+
+  acceptStress(value, ts, silent) {
+    if (!Number.isFinite(value) || value < 1 || value > 99) return
+    const epoch = Number(ts) > 0 ? (Number(ts) < 1e12 ? Number(ts) * 1000 : Number(ts)) : 0
+    if (this._sampleEpoch > epoch || (this.hasSample && this._sampleEpoch === epoch && this.stressScore === value)) return
+    this._sampleEpoch = epoch
+    this.stressScore = Math.round(value)
+    this.measuredAt = epoch ? formatSampleClock(epoch, new Date()) : ''
+    this.syncDerivedState(silent)
+    if (!silent) this.redrawAll(false)
+  },
+
+  loadLocalConfig(done) {
+    const revision = ++this._configRevision
+    loadPulseConfig(storage, (loaded) => {
+      if (revision !== this._configRevision) return
+      this.cfg = loaded
+      this.applyConfig(false)
+      if (done) done()
+    })
+  },
+
+  loadSharedWatchAppState() {
+    const revision = ++this._sharedReadRevision
+    try {
+      storage.get({ key: GLOBAL_STATE_KEY, global: true, default: '', success: (raw) => {
+        if (!raw || revision !== this._sharedReadRevision) return
+        try { this.applyWatchAppState(typeof raw === 'string' ? JSON.parse(raw) : raw) } catch (e) {}
+      }, fail: () => {} })
+    } catch (e) {}
+  },
+
+  applyWatchAppState(state) {
+    if (!state || typeof state !== 'object') return
+    if (Number.isFinite(state.configEpoch) && state.configEpoch > this.cfg.configEpoch) {
+      const revision = ++this._configRevision
+      const apply = (current) => {
+        if (revision !== this._configRevision) return
+        if (state.configEpoch <= current.configEpoch) return
+        this.cfg = sanitizeConfig(Object.assign({}, current, {
+          configEpoch: state.configEpoch,
+          activeTheme: state.activeTheme || current.activeTheme,
+          viewMode: state.faceMode || current.viewMode,
+          sensitivity: state.sensitivity || current.sensitivity,
+        }))
+        savePulseConfig(storage, this.cfg)
+        this.applyConfig(true)
+      }
+      loadPulseConfig(storage, apply)
+    }
+    if (state.sampleSource === 'sensor') this.acceptStress(state.stressScore, state.sampleEpoch)
+  },
+
+  applyConfig(force) {
+    const modeChanged = this.viewMode !== this.cfg.viewMode
+    const animChanged = this._lastAnimMode !== this.cfg.animMode
+    const hadHeart = this._hadHeartRing
+    const hasHeart = this.cfg.rings.indexOf('heart') !== -1
+    this._lastAnimMode = this.cfg.animMode
+    this._hadHeartRing = hasHeart
+    if (modeChanged || animChanged) this.pausePet()
+    this.viewMode = this.cfg.viewMode
+    this.activeTheme = this.cfg.activeTheme
+    this.syncDerivedState()
+    this.updateRings(force)
+    this.redrawAll(force)
+    if (!hasHeart) {
+      this.stopOneShotHr()
+      this._lastHrFetch = 0
+      this._hrRequest++
+      if (this._active) this.syncHealthDialSubscriptions()
+    } else {
+      // If user just selected heart ring, reset throttle so it reads immediately
+      if (!hadHeart) { this._lastHrFetch = 0; this._lastHrListen = 0 }
+      if (this._active) this.syncHealthDialSubscriptions()
+      this.refreshHeartRate(false)
+    }
+    if (modeChanged || animChanged) this.playPetOnce(false)
+  },
+
+  refreshClock(overrideNow) {
+    const now = overrideNow || this._overrideNow || new Date()
+    const rawH = now.getHours()
+    const hVal = this._is24Hour === false ? (rawH % 12 || 12) : rawH
+    const hh = pad2(hVal), mm = pad2(now.getMinutes())
+    const clock = hh + ':' + mm
+    if (this.timeText !== clock || this.digit0W === 0) {
+      this.timeText = clock
+      const chars = hh + 'c' + mm
+      const widths = chars.split('').map((ch) => ch === '1' ? 32 : ch === 'c' ? 16 : 44)
+      let left = Math.round(252 - (widths.reduce((sum, w) => sum + w, 0) - 2) / 2)
+      widths.forEach((w, i) => {
+        this['digit' + i + 'X'] = left
+        this['digit' + i + 'W'] = w
+        this['digit' + i + 'Src'] = '/assets/infograph/d' + chars[i] + '.png'
+        left += w - (i === 0 || i === 3 ? 1 : 0)
+      })
+    }
+    const week = CN_WEEK[now.getDay()], day = String(now.getDate())
+    if (this.infoWeek !== week) this.infoWeek = week
+    if (this.infoDay !== day) this.infoDay = day
+  },
+
+  syncDerivedState(silent) {
+    const emotion = describeStressEmotion(this.stressScore, this.cfg.sensitivity)
+    const tierId = this.stressScore != null ? emotion.tierId : classifyStressScore(this.stressScore, this.cfg.sensitivity)
+    const pack = getThemePack(this.cfg.activeTheme)
+    this.tierId = tierId
+    this.hasSample = this.stressScore != null
+    this.scoreText = this.hasSample ? String(this.stressScore) : '—'
+    this.pressureLabel = this.hasSample ? emotion.label : '萌宠压力'
+    this.pressureTip = this.hasSample ? emotion.tip : ''
+    this.pressureDetail = this.hasSample ? '压力 ' + this.stressScore + (this.measuredAt ? ' · ' + this.measuredAt : '') : '暂无样本'
+    this.pressureColor = this.hasSample ? emotion.color : '#B5BED1'
+    this.markerX = 138 + Math.round(204 * (99 - (this.stressScore || 99)) / 98)
+    this.activeSprite = pack.sprites[tierId] || pack.sprites.normal
+    this.fxSrc = '/assets/infograph/fx/' + tierId + '_' + ((this.petFrame || 0) % 4) + '.png'
+    if (silent) this.updateRingValues()
+    else this.updateRings(false)
+  },
+
+  ringMetric(type) {
+    if (type === 'steps') return [this._steps, this._steps == null ? 0 : this._steps / (this._targetSteps || 8000)]
+    if (type === 'battery') return [this._battery, this._battery == null ? 0 : this._battery / 100]
+    if (type === 'heart') return [this._hr, this._hr == null ? 0 : this._hr / 160]
+    if (type === 'weather') return [this._tempCur, this._tempPct / 100]
+    if (type === 'activity') return [this._kcalAct, this._kcalAct == null ? 0 : this._kcalAct / (this._targetKcal || 400)]
+    if (type === 'calendar') return [this.infoDay || null, 0]
+    return [this.stressScore, this.hasSample ? (99 - this.stressScore) / 98 : 0]
+  },
+
+  updateRingValues() {
+    for (let i = 0; i < 3; i++) {
+      const type = this.cfg.rings[i] || 'battery'
+      const metric = this.ringMetric(type)
+      const val = metric[0] == null ? '—' : String(metric[0])
+      if (this['ring' + i + 'Value'] !== val) this['ring' + i + 'Value'] = val
+    }
+  },
+
+  updateRings(force) {
+    this.updateRingValues()
+    this.redrawRings(force)
+  },
+
+  redrawVisibleNow() {
+    if (!this._ready || this.isAod) return
+    if (this.viewMode === 'inwave_face') {
+      for (let i = 0; i < 3; i++) {
+        this._drawSubdialRing('ring' + i, this.cfg.rings[i] || 'battery', false)
+      }
+    } else {
+      this.redrawBg(false)
+    }
+  },
+
+  // --- Reused Proven Apple Modular Studio 92x92 Graphic Circular Complications ---
+  redrawRings(force) {
+    if (!this._ready || this.isAod || this._hidden || this.viewMode !== 'inwave_face') return
+    for (let i = 0; i < 3; i++) {
+      this._drawSubdialRing('ring' + i, this.cfg.rings[i] || 'battery', force)
+    }
+  },
+
+  _drawSubdialRing(id, type, force) {
+    const now = this._overrideNow || new Date()
+    let pct = 0, color = '#74E1E2', val = '—', lbl = ''
+
+    if (type === 'stress_app') {
+      pct = this.hasSample ? Math.round(clamp01((99 - this.stressScore) / 98) * 100) : -1
+      val = displayMetric(this.stressScore)
+      lbl = '压力'
+      color = this.pressureColor
+    } else if (type === 'weather') {
+      pct = this._tempCur != null ? this._tempPct : -1
+      val = displayMetric(this._tempCur)
+      lbl = (this._tempLo != null && this._tempHi != null) ? (this._tempLo + ' ' + this._tempHi) : ''
+      color = '#FFD60A'
+    } else if (type === 'battery') {
+      pct = this._battery != null ? this._battery : 0
+      val = displayMetric(this._battery)
+      color = this._battery != null && this._battery <= 15 ? '#FF453A'
+        : (this._battery != null && this._battery <= 20 ? '#FFD60A' : '#30D158')
+    } else if (type === 'heart') {
+      pct = this._hr > 0 ? Math.min(100, Math.round((this._hr / 160) * 100)) : 0
+      val = displayMetric(this._hr)
+      color = '#FF375F'
+    } else if (type === 'steps') {
+      pct = this._steps != null ? Math.min(100, Math.round((this._steps / (this._targetSteps || 8000)) * 100)) : 0
+      val = this._steps == null ? '—' : (this._steps >= 10000 ? (this._steps / 1000).toFixed(1) + 'k' : String(this._steps))
+      lbl = '步数'
+      color = '#74E1E2'
+    }
+
+    const cacheKey = [
+      type, pct, val, lbl, color,
+      this._kcalAct, this._exMin, this._standHr,
+      this._tempLo, this._tempHi, now.getDate(),
+    ].join('|')
+    if (!force && this._arcCache[id] === cacheKey) return
+
+    try {
+      const el = this.$element(id)
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const size = 92, cx = 46, cy = 46, r = 39.5
+      if (el.width !== size) { el.width = size; el.height = size }
+      ctx.clearRect(0, 0, size, size)
+
+      if (type === 'activity') {
+        const rings3 = [
+          { rad: 39.0, val: clamp01((this._kcalAct || 0) / (this._targetKcal || 400)), col: '#FA114F' },
+          { rad: 29.8, val: clamp01((this._exMin || 0) / (this._targetExMin || 30)), col: '#A4FA38' },
+          { rad: 20.6, val: clamp01((this._standHr || 0) / (this._targetStandHr || 12)), col: '#00F5EA' },
+        ]
+        ctx.lineCap = 'round'; ctx.lineWidth = 6.4
+        for (let k = 0; k < rings3.length; k++) {
+          const item = rings3[k]
+          ctx.strokeStyle = rgbaHex(item.col, 0.22)
+          ctx.beginPath(); ctx.arc(cx, cy, item.rad, 0, Math.PI * 2); ctx.stroke()
+          ctx.strokeStyle = item.col
+          ctx.beginPath(); ctx.arc(cx, cy, item.rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.05, item.val)); ctx.stroke()
+        }
+        this._arcCache[id] = cacheKey
+        return
+      }
+
+      if (type === 'calendar') {
+        ctx.beginPath(); ctx.arc(cx, cy, 42.0, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill()
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillStyle = '#FF453A'
+        ctx.font = 'bold 12px ' + FONT_UI; ctx.fillText(CN_WEEK[now.getDay()], cx, cy - 16)
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = 'bold 31px ' + FONT_NUM; ctx.fillText(String(now.getDate()), cx, cy + 12)
+        this._arcCache[id] = cacheKey
+        return
+      }
+
+      const startA = (132 * Math.PI) / 180
+      const spanA = (276 * Math.PI) / 180
+
+      if (type === 'stress_app' || type === 'weather') {
+        const stops = type === 'stress_app' ? PASTEL_STOPS : THERMAL_STOPS
+        const segs = 32
+        ctx.lineWidth = 6.2; ctx.lineCap = 'round'
+        for (let i = 0; i < segs; i++) {
+          ctx.strokeStyle = sampleRgb(stops, i / (segs - 1))
+          ctx.beginPath()
+          ctx.arc(cx, cy, r, startA + spanA * (i / segs), startA + spanA * ((i + 1.08) / segs))
+          ctx.stroke()
+        }
+        if (pct >= 0) {
+          const dotA = startA + spanA * clamp01(pct / 100)
+          const dx = cx + Math.cos(dotA) * r, dy = cy + Math.sin(dotA) * r
+          ctx.beginPath(); ctx.arc(dx, dy, 5.8, 0, Math.PI * 2); ctx.fillStyle = '#000000'; ctx.fill()
+          ctx.beginPath(); ctx.arc(dx, dy, 3.6, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+        }
+      } else {
+        ctx.lineCap = 'round'; ctx.lineWidth = 6.2
+        ctx.strokeStyle = rgbaHex(color, 0.22)
+        ctx.beginPath(); ctx.arc(cx, cy, r, startA, startA + spanA); ctx.stroke()
+        if (pct > 0) {
+          ctx.strokeStyle = color
+          ctx.beginPath(); ctx.arc(cx, cy, r, startA, startA + spanA * clamp01(pct / 100)); ctx.stroke()
+        }
+      }
+
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillStyle = '#FFFFFF'
+      ctx.font = (val.length >= 4 ? 'bold 20px ' : 'bold 25px ') + FONT_NUM
+      ctx.fillText(val, cx, cy - 1.5)
+
+      if (type === 'battery') {
+        const by = cy + 32; ctx.fillStyle = color; ctx.beginPath()
+        ctx.moveTo(cx + 1.6, by - 6.8); ctx.lineTo(cx - 4.4, by + 0.5); ctx.lineTo(cx + 0.2, by + 0.5)
+        ctx.lineTo(cx - 1.6, by + 6.8); ctx.lineTo(cx + 4.4, by - 0.5); ctx.lineTo(cx - 0.2, by - 0.5)
+        ctx.closePath(); ctx.fill()
+      } else if (type === 'heart') {
+        drawVectorHeart(ctx, cx, cy + 32, 10.5, color)
+      } else if (type === 'weather' && this._tempLo != null && this._tempHi != null) {
+        ctx.font = 'bold 11px ' + FONT_NUM
+        ctx.fillStyle = '#64D2FF'; ctx.textAlign = 'right'; ctx.fillText(String(this._tempLo), cx - 4, cy + 32)
+        ctx.fillStyle = '#FF9F0A'; ctx.textAlign = 'left'; ctx.fillText(String(this._tempHi), cx + 4, cy + 32)
+      } else if (lbl !== '') {
+        ctx.fillStyle = color; ctx.font = 'bold 11.5px ' + FONT_UI
+        ctx.fillText(lbl, cx, cy + 32)
+      }
+
+      this._arcCache[id] = cacheKey
+    } catch (e) {}
+  },
+
+  onRingTap(slot) {
+    if (this._hidden || this.isAod) return
+    const type = this.cfg.rings[slot]
+    if (type === 'stress_app') { this.onOpenWatchStressApp(); return }
+    if (type === 'heart') {
+      this.refreshHeartRate(true)
+      this.showToast(this._hr == null ? '读取心率中…' : ('心率 ' + this._hr + ' · 刷新中'))
+      return
+    }
+    if (type === 'weather') {
+      try { event.publish({ eventName: 'usual.event.WEATHER_GET', options: { params: {}, permissions: ['all'] } }) } catch (e) {}
+      this.refreshWeather()
+      this.showToast(this._tempCur == null ? '刷新天气中…' : ('天气 ' + this._tempCur + '°'))
+      return
+    }
+    const value = this.ringMetric(type)[0]
+    this.showToast(RING_LABELS[type] + ' · ' + (value == null ? '暂无数据' : value))
+    if (type === 'battery') this.refreshBattery()
+  },
+
+  showToast(msg) {
+    this.toastMsg = msg
+    if (this._toastTimer) clearTimeout(this._toastTimer)
+    this._toastTimer = setTimeout(() => { this.toastMsg = ''; this._toastTimer = null }, 2000)
+  },
+
+  redrawAll(force) {
+    if (!this._ready || this.isAod || this._hidden) return
+    if (this.viewMode === 'inwave_face') this.redrawRings(force)
+    else this.redrawBg(force)
+  },
+
+  redrawBg(force) {
+    const key = [this.viewMode, this.tierId, this.stressScore, this.activeTheme, this.pressureLabel].join('|')
+    if (!force && this._bgCache === key) return
+    try {
+      const el = this.$element('bgCanvas')
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const w = 390, h = 450
+      if (el.width !== w) { el.width = w; el.height = h }
+      else ctx.clearRect(0, 0, w, h)
+
+      const tier = STRESS_TIERS[this.tierId] || STRESS_TIERS.normal
+
+      if (this.viewMode === 'inwave_face') {
+        ctx.fillStyle = '#000000'
+        ctx.fillRect(0, 0, w, h)
+      } else if (this.viewMode === 'inwave_app') {
+        const g = ctx.createLinearGradient(0, 0, 0, h)
+        g.addColorStop(0.0, tier.bgTop); g.addColorStop(0.55, tier.bgMid); g.addColorStop(1.0, tier.bgBot)
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+
+        const rad = ctx.createRadialGradient(195, 200, 12, 195, 200, 130)
+        rad.addColorStop(0, 'rgba(255,255,255,0.12)'); rad.addColorStop(1, 'rgba(255,255,255,0.0)')
+        ctx.fillStyle = rad; ctx.fillRect(0, 0, w, h)
+
+        ctx.beginPath(); ctx.arc(54, 56, 22, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.stroke()
+        drawBackChevron(ctx, 54, 56, '#FFFFFF')
+
+        ctx.beginPath(); ctx.arc(334, 384, 22, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.stroke()
+        drawPaletteIcon(ctx, 334, 384, '#FFFFFF')
+      } else if (this.viewMode === 'grow_ring') {
+        const g = ctx.createLinearGradient(0, 0, 0, h)
+        g.addColorStop(0.0, tier.growBgTop); g.addColorStop(0.45, tier.growBgMid)
+        g.addColorStop(0.84, '#000000'); g.addColorStop(1.0, '#000000')
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+
+        ctx.beginPath(); ctx.arc(54, 58, 22, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1; ctx.stroke()
+        drawListMenuIcon(ctx, 54, 58, '#FFFFFF')
+
+        const cx = 195, cy = 224, rArc = 130
+        const startA = (135 * Math.PI) / 180
+        const spanA = (270 * Math.PI) / 180
+
+        ctx.beginPath(); ctx.arc(cx, cy, 94, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fill()
+
+        ctx.lineCap = 'round'
+        for (let i = 0; i <= 48; i++) {
+          const a = startA + spanA * (i / 48)
+          const isMaj = i % 4 === 0
+          const rIn = isMaj ? 100 : 105
+          ctx.strokeStyle = isMaj ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.14)'
+          ctx.lineWidth = isMaj ? 2.0 : 1.2
+          ctx.beginPath()
+          ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn)
+          ctx.lineTo(cx + Math.cos(a) * 112, cy + Math.sin(a) * 112)
+          ctx.stroke()
+        }
+
+        const segs = 64
+        ctx.lineWidth = 15
+        for (let i = 0; i < segs; i++) {
+          ctx.strokeStyle = sampleRgb(PASTEL_STOPS, i / (segs - 1))
+          ctx.beginPath()
+          ctx.arc(cx, cy, rArc, startA + spanA * (i / segs), startA + spanA * ((i + 1.15) / segs))
+          ctx.stroke()
+        }
+
+        if (!this.hasSample) { this._bgCache = key; return }
+        const norm = clamp01((99 - this.stressScore) / 98)
+        const dotA = startA + spanA * norm
+        const dx = cx + Math.cos(dotA) * rArc, dy = cy + Math.sin(dotA) * rArc
+        ctx.beginPath(); ctx.arc(dx, dy, 11.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.58)'; ctx.fill()
+        ctx.beginPath(); ctx.arc(dx, dy, 8.0, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+        ctx.beginPath(); ctx.arc(dx, dy, 3.2, 0, Math.PI * 2); ctx.fillStyle = this.pressureColor; ctx.fill()
+
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.font = 'bold 24px ' + FONT_UI
+        const lbl = this.pressureLabel
+        const tw = ctx.measureText(lbl).width
+        const tg = ctx.createLinearGradient(cx - tw / 2, 404, cx + tw / 2, 404)
+        tg.addColorStop(0.0, '#FA89BD'); tg.addColorStop(0.5, '#C0BBF3'); tg.addColorStop(1.0, '#74E1E2')
+        ctx.fillStyle = this.tierId === 'excellent' ? tg : this.pressureColor
+        ctx.fillText(lbl, cx, 404)
+        if (this.cfg.showSparkles) {
+          drawSparkle4(ctx, cx - tw / 2 - 17, 404, 8.5, '#FA89BD')
+          drawSparkle4(ctx, cx + tw / 2 + 17, 404, 8.5, '#74E1E2')
+        }
+      }
+
+      this._bgCache = key
+    } catch (e) {}
+  },
+
+  onOpenWatchStressApp() {
+    if (this.isAod) return
+    let fallbackHandled = false
+    const fallback = () => {
+      if (fallbackHandled) return
+      fallbackHandled = true
+      this._configRevision++
+      this.cfg.configEpoch = Date.now()
+      this.cfg.viewMode = this.viewMode === 'inwave_face' ? 'inwave_app' : 'inwave_face'
+      savePulseConfig(storage, this.cfg, () => {})
+      this.applyConfig(true)
+      this.showToast('未检测到手表压力应用，已切换内置视图')
+    }
+    try {
+      const p = router.push({ uri: WATCH_APP_URI, fail: fallback })
+      if (p && typeof p.catch === 'function') p.catch(fallback)
+    } catch (e) {
+      fallback()
+    }
+  },
+
+  onTapBackToFace() {
+    if (this.isAod) return
+    this._configRevision++
+    this.cfg.configEpoch = Date.now()
+    this.cfg.viewMode = 'inwave_face'
+    savePulseConfig(storage, this.cfg, () => {})
+    this.applyConfig(true)
+  },
+
+  onTapSwitchToGrow() {
+    if (this.isAod) return
+    this._configRevision++
+    this.cfg.configEpoch = Date.now()
+    this.cfg.viewMode = 'grow_ring'
+    savePulseConfig(storage, this.cfg, () => {})
+    this.applyConfig(true)
+  },
+
+  onTapCycleTheme() {
+    if (this.isAod) return
+    const idx = THEME_ORDER.indexOf(this.cfg.activeTheme)
+    this._configRevision++
+    this.cfg.configEpoch = Date.now()
+    this.cfg.activeTheme = THEME_ORDER[(idx + 1) % THEME_ORDER.length]
+    savePulseConfig(storage, this.cfg, () => {})
+    this.applyConfig(true)
+    this.showToast('主题: ' + getThemePack(this.cfg.activeTheme).name)
+  },
+}
+</script>
+
+<style>
+  .wrap { width: 390px; height: 450px; background-color: #000000; }
+  .container { width: 390px; height: 450px; background-color: #000000; }
+  .full-cv { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+  .layer { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+
+  .app-time { position: absolute; right: 32px; top: 42px; width: 160px; height: 34px; font-size: 26px; font-weight: bold; color: #FFFFFF; text-align: right; }
+  .app-sprite { position: absolute; width: 160px; height: 160px; }
+  .app-fx { position: absolute; left: 111px; top: 120px; width: 168px; height: 168px; }
+  .app-status { position: absolute; left: 34px; top: 318px; width: 260px; height: 42px; font-size: 31px; font-weight: bold; text-align: left; }
+  .app-hrv { position: absolute; left: 36px; top: 364px; width: 256px; height: 26px; font-size: 17px; color: #E5E7EB; text-align: left; }
+  .app-tip { position: absolute; left: 36px; top: 392px; width: 256px; height: 22px; font-size: 13px; color: #9CA3AF; text-align: left; }
+
+  .gr-time { position: absolute; right: 34px; top: 38px; width: 120px; height: 26px; font-size: 22px; font-weight: bold; color: #FFFFFF; text-align: right; }
+  .gr-tag { position: absolute; right: 34px; top: 65px; width: 120px; height: 20px; font-size: 14px; font-weight: bold; color: #E5E7EB; text-align: right; }
+  .gr-sprite { position: absolute; width: 144px; height: 144px; }
+  .gr-fx { position: absolute; left: 119px; top: 144px; width: 152px; height: 152px; }
+  .gr-score { position: absolute; left: 95px; top: 326px; width: 200px; height: 52px; font-size: 46px; font-weight: bold; color: #FFFFFF; text-align: center; }
+
+  .btn-tl { position: absolute; left: 26px; top: 30px; width: 62px; height: 62px; }
+  .btn-tr { position: absolute; right: 24px; top: 30px; width: 110px; height: 62px; }
+  .btn-br { position: absolute; right: 26px; bottom: 30px; width: 66px; height: 66px; }
+
+  .toast { position: absolute; left: 45px; top: 422px; width: 300px; height: 22px; font-size: 13px; font-weight: bold; color: #E5E7EB; text-align: center; }
+
+  .aod-time { position: absolute; left: 20px; top: 156px; width: 350px; height: 80px; font-size: 64px; font-weight: bold; color: #9CA3AF; text-align: center; }
+  .aod-sub { position: absolute; left: 20px; top: 248px; width: 350px; height: 28px; font-size: 18px; color: #6B7280; text-align: center; }
+
+  .info-week { position: absolute; left: 40px; top: 42px; width: 76px; height: 22px; font-size: 17px; color: #FF453A; font-weight: bold; text-align: center; }
+  .info-day { position: absolute; left: 40px; top: 64px; width: 76px; height: 50px; font-size: 43px; color: #FFFFFF; font-weight: bold; text-align: center; }
+  .info-digit { position: absolute; top: 44px; height: 72px; }
+
+  .info-pet { position: absolute; }
+  .info-fx { position: absolute; left: 29px; top: 156px; width: 104px; height: 104px; }
+  .info-title { position: absolute; left: 146px; top: 159px; width: 214px; height: 38px; font-size: 27px; font-weight: bold; }
+  .info-detail { position: absolute; left: 146px; top: 202px; width: 214px; height: 24px; font-size: 16px; color: #E5E7EB; font-weight: bold; }
+  .pressure-track { position: absolute; left: 146px; top: 240px; width: 204px; height: 10px; }
+  .pressure-marker { position: absolute; top: 236px; width: 18px; height: 18px; border-radius: 9px; border-width: 2px; border-color: #000000; background-color: #FFFFFF; justify-content: center; align-items: center; }
+  .pressure-core { width: 6px; height: 6px; border-radius: 3px; }
+  .pet-hit { position: absolute; left: 26px; top: 150px; width: 112px; height: 116px; }
+  .info-hit { position: absolute; left: 140px; top: 150px; width: 226px; height: 118px; }
+
+  .ring-cv { position: absolute; top: 302px; width: 92px; height: 92px; }
+</style>

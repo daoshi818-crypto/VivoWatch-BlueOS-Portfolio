@@ -1,0 +1,30 @@
+name: watchface_studio
+description: "vivo自定义表盘 - Apple Modular Studio Companion App (com.daoshi.watchfacestudio)"
+publish_to: 'none'
+version: 1.0.8+9
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.2
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: SFProRound
+      fonts:
+        - asset: assets/fonts/SF-Pro-Rounded-Medium.otf
+          weight: 500
+    - family: AntonioLight
+      fonts:
+        - asset: assets/fonts/antonio_300.ttf
+          weight: 300

@@ -1,0 +1,111 @@
+{
+  "package": "com.vivo.wf.watch712609101",
+  "name": "Ultra Tall Orange",
+  "icon": "/assets/images/preview.png",
+  "versionName": "1.0.0.1",
+  "versionCode": 10001,
+  "appCategory": [
+    "other"
+  ],
+  "config": {
+    "designWidth": 390
+  },
+  "deviceTypeList": [
+    "watch-square"
+  ],
+  "permissions": [
+    {
+      "name": "watch.permission.READ_HEALTH_DATA"
+    }
+  ],
+  "features": [
+    {
+      "name": "system.watchface"
+    },
+    {
+      "name": "system.timer"
+    },
+    {
+      "name": "system.event"
+    },
+    {
+      "name": "system.screen"
+    },
+    {
+      "name": "system.battery"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "service.health"
+    },
+    {
+      "name": "blueos.bluexlink.connectionManager"
+    }
+  ],
+  "router": {
+    "entry": "watchface",
+    "watchfaces": {
+      "watchface": {
+        "id": 712609101,
+        "name": "Ultra Tall Orange",
+        "component": "index",
+        "edit": "edit",
+        "features": [
+          {
+            "name": "system.watchface"
+          },
+          {
+            "name": "system.timer"
+          },
+          {
+            "name": "system.event"
+          },
+          {
+            "name": "system.screen"
+          },
+          {
+            "name": "system.battery"
+          },
+          {
+            "name": "system.storage"
+          },
+          {
+            "name": "system.router"
+          },
+          {
+            "name": "service.health"
+          },
+          {
+            "name": "blueos.bluexlink.connectionManager"
+          }
+        ],
+        "params": {
+          "previewImage": [
+            "/assets/images/preview.png"
+          ],
+          "hpw": 0,
+          "powerLevel": "1",
+          "aodHz": 1
+        },
+        "previewImage": [
+          "/assets/images/preview.png"
+        ],
+        "hpw": 0
+      }
+    },
+    "pages": {
+      "watchface": {
+        "component": "index"
+      },
+      "edit": {
+        "component": "index"
+      }
+    }
+  },
+  "minPlatformVersion": 1070
+}

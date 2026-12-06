@@ -1,0 +1,159 @@
+<template>
+  <stack class="wrap">
+    <div class="ov-bg"></div>
+    <text class="ov-title">Studio 表盘配置</text>
+    <text class="ov-sub" style="color: {{cPri}}">{{presetName}}</text>
+
+    <!-- Preset Swatches (9 Presets in 2 compact rows) -->
+    <div class="dot-ring" style="left: 25px; top: 96px; border-color: {{presetId === 'ultra_orange' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 31px; top: 102px; background-color: #FF6B1A" onclick="pickPreset('ultra_orange')"></div>
+
+    <div class="dot-ring" style="left: 93px; top: 96px; border-color: {{presetId === 'ultra_tall' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 99px; top: 102px; background-color: #FF9500" onclick="pickPreset('ultra_tall')"></div>
+
+    <div class="dot-ring" style="left: 161px; top: 96px; border-color: {{presetId === 'sand_glass' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 167px; top: 102px; background-color: #DFC092" onclick="pickPreset('sand_glass')"></div>
+
+    <div class="dot-ring" style="left: 229px; top: 96px; border-color: {{presetId === 'night_red' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 235px; top: 102px; background-color: #FF3B30" onclick="pickPreset('night_red')"></div>
+
+    <div class="dot-ring" style="left: 297px; top: 96px; border-color: {{presetId === 'flux_orange' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 303px; top: 102px; background-color: #FF5500" onclick="pickPreset('flux_orange')"></div>
+
+    <div class="dot-ring" style="left: 58px; top: 162px; border-color: {{presetId === 'nike_volt' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 64px; top: 168px; background-color: #CCFF00" onclick="pickPreset('nike_volt')"></div>
+
+    <div class="dot-ring" style="left: 128px; top: 162px; border-color: {{presetId === 'infograph' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 134px; top: 168px; background-color: #5AC8FA" onclick="pickPreset('infograph')"></div>
+
+    <div class="dot-ring" style="left: 198px; top: 162px; border-color: {{presetId === 'solar_dusk' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 204px; top: 168px; background-color: #AF52DE" onclick="pickPreset('solar_dusk')"></div>
+
+    <div class="dot-ring" style="left: 268px; top: 162px; border-color: {{presetId === 'wayfinder' ? '#FFFFFF' : 'transparent'}}"></div>
+    <div class="dot" style="left: 274px; top: 168px; background-color: #30D158" onclick="pickPreset('wayfinder')"></div>
+
+    <!-- Option Pills: Bezel / Surface / NightMode -->
+    <div class="pill" style="left: 34px; top: 232px; background-color: #1D1D22;" onclick="cycleBezel">
+      <text class="pill-txt">刻度: {{bezelLabel}}</text>
+    </div>
+    <div class="pill" style="left: 202px; top: 232px; background-color: #1D1D22;" onclick="toggleSurface">
+      <text class="pill-txt">材质: {{surfaceLabel}}</text>
+    </div>
+
+    <div class="pill-wide" style="left: 34px; top: 292px; background-color: #1D1D22;" onclick="cycleNight">
+      <text class="pill-wide-txt">夜间红光模式: {{nightLabel}}</text>
+    </div>
+
+    <!-- Done Button -->
+    <div class="done-btn" style="background-color: {{cPri}}" onclick="onDone"></div>
+    <text class="done-txt" onclick="onDone">应用配置</text>
+  </stack>
+</template>
+
+<script>
+import storage from '@blueos.storage.storage'
+import event from '@blueos.app.event.eventManager'
+import router from '@blueos.app.appmanager.router'
+import {
+  PRESETS,
+  PALETTES,
+  CONFIG_EVENT,
+  defaultConfig,
+  getPresetById,
+  applyPresetToConfig,
+  loadStudioConfig,
+  saveStudioConfig,
+} from '../watchface/config.js'
+
+const BEZEL_ORDER = ['v2a', 'v2b', 'seconds', 'compass', 'none']
+const BEZEL_NAMES = { v2a: 'V2-A 经典', v2b: 'V2-B 宽角', seconds: '60秒微粒', compass: '指南针', none: '纯黑无框' }
+const NIGHT_ORDER = ['auto', 'on', 'off']
+const NIGHT_NAMES = { auto: '自动 (22-6点)', on: '强制开启', off: '关闭' }
+
+export default {
+  data() {
+    const cfg = defaultConfig()
+    return {
+      cfg: cfg,
+      presetId: cfg.presetId,
+      presetName: 'Ultra 国际橙经典',
+      cPri: '#FF6B1A',
+      bezelLabel: BEZEL_NAMES[cfg.bezel] || 'V2-A 经典',
+      surfaceLabel: cfg.cardSurface === 'glass' ? '液态气泡' : '哑光黑底',
+      nightLabel: NIGHT_NAMES[cfg.nightMode] || '自动',
+    }
+  },
+
+  onInit() {
+    loadStudioConfig(storage, (loaded) => {
+      this.cfg = loaded
+      this.syncUiLabels()
+    })
+  },
+
+  syncUiLabels() {
+    const p = getPresetById(this.cfg.presetId) || PRESETS[0]
+    const pal = PALETTES[this.cfg.themeId] || PALETTES.white
+    this.presetId = p.id
+    this.presetName = p.name
+    this.cPri = this.cfg.accent || pal.accent
+    this.bezelLabel = BEZEL_NAMES[this.cfg.bezel] || 'V2-A 经典'
+    this.surfaceLabel = this.cfg.cardSurface === 'glass' ? '液态气泡' : '哑光黑底'
+    this.nightLabel = NIGHT_NAMES[this.cfg.nightMode] || '自动'
+  },
+
+  pickPreset(id) {
+    this.cfg = applyPresetToConfig(this.cfg, id)
+    this.syncUiLabels()
+  },
+
+  cycleBezel() {
+    const idx = BEZEL_ORDER.indexOf(this.cfg.bezel)
+    this.cfg.bezel = BEZEL_ORDER[(idx + 1) % BEZEL_ORDER.length]
+    this.syncUiLabels()
+  },
+
+  toggleSurface() {
+    this.cfg.cardSurface = this.cfg.cardSurface === 'glass' ? 'solid' : 'glass'
+    this.syncUiLabels()
+  },
+
+  cycleNight() {
+    const idx = NIGHT_ORDER.indexOf(this.cfg.nightMode)
+    this.cfg.nightMode = NIGHT_ORDER[(idx + 1) % NIGHT_ORDER.length]
+    this.syncUiLabels()
+  },
+
+  onDone() {
+    const out = this.cfg
+    saveStudioConfig(storage, out, () => {
+      try {
+        event.publish({
+          eventName: CONFIG_EVENT,
+          options: { params: { config: out }, permissions: ['all'] },
+        })
+      } catch (e) {}
+      try { router.back() } catch (e) {}
+    })
+  },
+}
+</script>
+
+<style>
+  .wrap { width: 390px; height: 450px; background-color: #000000; }
+  .ov-bg { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; background-color: #08080A; }
+  .ov-title { position: absolute; left: 40px; top: 24px; width: 310px; height: 28px; font-size: 20px; font-weight: bold; color: #FFFFFF; text-align: center; }
+  .ov-sub { position: absolute; left: 40px; top: 56px; width: 310px; height: 22px; font-size: 14px; font-weight: bold; text-align: center; }
+
+  .dot-ring { position: absolute; width: 58px; height: 58px; border-radius: 29px; border-width: 3px; }
+  .dot { position: absolute; width: 46px; height: 46px; border-radius: 23px; }
+
+  .pill { position: absolute; width: 154px; height: 48px; border-radius: 24px; border-width: 1px; border-color: #2E2E35; }
+  .pill-txt { position: absolute; left: 8px; top: 13px; width: 138px; height: 22px; font-size: 14px; font-weight: bold; color: #FFFFFF; text-align: center; }
+
+  .pill-wide { position: absolute; width: 322px; height: 48px; border-radius: 24px; border-width: 1px; border-color: #2E2E35; }
+  .pill-wide-txt { position: absolute; left: 12px; top: 13px; width: 298px; height: 22px; font-size: 14px; font-weight: bold; color: #FFFFFF; text-align: center; }
+
+  .done-btn { position: absolute; left: 75px; top: 368px; width: 240px; height: 52px; border-radius: 26px; }
+  .done-txt { position: absolute; left: 75px; top: 381px; width: 240px; height: 26px; font-size: 18px; font-weight: bold; color: #000000; text-align: center; }
+</style>

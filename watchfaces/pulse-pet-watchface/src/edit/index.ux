@@ -1,0 +1,145 @@
+<template>
+  <stack class="wrap">
+    <div class="bg"></div>
+    <text class="title">萌宠压力表盘自定义</text>
+    <text class="sub">{{errorText || themeName + ' · ' + styleName + ' · ' + animName}}</text>
+
+    <div class="pill" style="left: 24px; top: 88px; border-color: {{viewMode === 'inwave_face' ? '#74E1E2' : '#26262E'}};" onclick="pickMode('inwave_face')"><text class="pt">图文大日期</text></div>
+    <div class="pill" style="left: 200px; top: 88px; border-color: {{viewMode === 'inwave_app' ? '#93CCF1' : '#26262E'}};" onclick="pickMode('inwave_app')"><text class="pt">沉浸压力</text></div>
+    <div class="pill" style="left: 24px; top: 142px; border-color: {{viewMode === 'grow_ring' ? '#FA89BD' : '#26262E'}};" onclick="pickMode('grow_ring')"><text class="pt">Grow 彩虹环</text></div>
+    <div class="pill" style="left: 200px; top: 142px; border-color: {{animMode === 'static' ? '#8E8E93' : '#C0BBF3'}};" onclick="cycleAnimMode"><text class="pt">动效：{{animName}}</text></div>
+
+    <!-- Pet Theme Cycle -->
+    <div class="wide" style="top: 202px;" onclick="cycleTheme">
+      <text class="wt">萌宠主题：{{themeName}}  ›</text>
+    </div>
+
+    <!-- Bottom 3 Custom Rings (Left / Mid / Right) -->
+    <div class="ring-btn" style="left: 24px;" onclick="cycleRing(0)">
+      <text class="rt-l">左环</text>
+      <text class="rt-v">{{ring0Label}}</text>
+    </div>
+    <div class="ring-btn" style="left: 140px;" onclick="cycleRing(1)">
+      <text class="rt-l">中环</text>
+      <text class="rt-v">{{ring1Label}}</text>
+    </div>
+    <div class="ring-btn" style="left: 256px;" onclick="cycleRing(2)">
+      <text class="rt-l">右环</text>
+      <text class="rt-v">{{ring2Label}}</text>
+    </div>
+
+    <div class="done" onclick="onDone">
+      <text class="done-t">{{saving ? '保存中…' : '应用配置'}}</text>
+    </div>
+  </stack>
+</template>
+
+<script>
+import storage from '@blueos.storage.storage'
+import event from '@blueos.app.event.eventManager'
+import router from '@blueos.app.appmanager.router'
+import {
+  CONFIG_EVENT,
+  THEME_ORDER,
+  VALID_RINGS,
+  RING_LABELS,
+  MODE_LABELS,
+  VALID_ANIM_MODES,
+  ANIM_MODE_LABELS,
+  defaultConfig,
+  getThemePack,
+  loadPulseConfig,
+  savePulseConfig,
+} from '../watchface/config.js'
+
+export default {
+  data() {
+    const cfg = defaultConfig()
+    return {
+      cfg,
+      loading: true,
+      saving: false,
+      errorText: '',
+      viewMode: cfg.viewMode,
+      animMode: cfg.animMode,
+      themeName: getThemePack(cfg.activeTheme).name,
+      styleName: MODE_LABELS[cfg.viewMode],
+      animName: ANIM_MODE_LABELS[cfg.animMode] || '抬腕轻动',
+      ring0Label: RING_LABELS[cfg.rings[0]],
+      ring1Label: RING_LABELS[cfg.rings[1]],
+      ring2Label: RING_LABELS[cfg.rings[2]],
+    }
+  },
+  onInit() {
+    loadPulseConfig(storage, (loaded) => {
+      this.loading = false
+      this.cfg = loaded
+      this.syncLabels()
+    })
+  },
+  syncLabels() {
+    this.viewMode = this.cfg.viewMode
+    this.animMode = this.cfg.animMode || 'wake'
+    this.themeName = getThemePack(this.cfg.activeTheme).name
+    this.styleName = MODE_LABELS[this.cfg.viewMode]
+    this.animName = ANIM_MODE_LABELS[this.animMode] || '抬腕轻动'
+    this.ring0Label = RING_LABELS[this.cfg.rings[0]] || '压力'
+    this.ring1Label = RING_LABELS[this.cfg.rings[1]] || '步数'
+    this.ring2Label = RING_LABELS[this.cfg.rings[2]] || '电量'
+  },
+  pickMode(s) {
+    if (this.loading || this.saving) return
+    this.cfg.viewMode = s
+    this.syncLabels()
+  },
+  cycleAnimMode() {
+    if (this.loading || this.saving) return
+    const idx = VALID_ANIM_MODES.indexOf(this.cfg.animMode || 'wake')
+    this.cfg.animMode = VALID_ANIM_MODES[(idx + 1) % VALID_ANIM_MODES.length]
+    this.syncLabels()
+  },
+  cycleTheme() {
+    if (this.loading || this.saving) return
+    const idx = THEME_ORDER.indexOf(this.cfg.activeTheme)
+    this.cfg.activeTheme = THEME_ORDER[(idx + 1) % THEME_ORDER.length]
+    this.syncLabels()
+  },
+  cycleRing(slot) {
+    if (this.loading || this.saving) return
+    const cur = this.cfg.rings[slot]
+    const idx = VALID_RINGS.indexOf(cur)
+    this.cfg.rings[slot] = VALID_RINGS[(idx + 1) % VALID_RINGS.length]
+    this.syncLabels()
+  },
+  onDone() {
+    if (this.loading || this.saving) return
+    this.saving = true
+    this.errorText = ''
+    const draft = Object.assign({}, this.cfg, { configEpoch: Date.now() })
+    savePulseConfig(storage, draft, (ok, saved) => {
+      this.saving = false
+      if (!ok) { this.errorText = '保存失败，请重试'; return }
+      try {
+        event.publish({ eventName: CONFIG_EVENT, options: { params: { config: saved }, permissions: ['all'] } })
+      } catch (e) {}
+      try { router.back() } catch (e) {}
+    })
+  },
+}
+</script>
+
+<style>
+  .wrap { width: 390px; height: 450px; background-color: #09090D; }
+  .bg { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; background-color: #09090D; }
+  .title { position: absolute; left: 20px; top: 24px; width: 350px; height: 28px; font-size: 20px; font-weight: bold; color: #FFFFFF; text-align: center; }
+  .sub { position: absolute; left: 16px; top: 54px; width: 358px; height: 22px; font-size: 12.5px; color: #8E8E93; text-align: center; }
+  .pill { position: absolute; width: 166px; height: 44px; border-radius: 14px; background-color: #18181F; border-width: 2px; justify-content: center; align-items: center; }
+  .pt { font-size: 13.5px; font-weight: bold; color: #FFFFFF; }
+  .wide { position: absolute; left: 24px; width: 342px; height: 46px; border-radius: 14px; background-color: #1A1A24; border-width: 1px; border-color: #343442; justify-content: center; align-items: center; }
+  .wt { font-size: 15px; font-weight: bold; color: #74E1E2; }
+  .ring-btn { position: absolute; top: 262px; width: 110px; height: 66px; border-radius: 16px; background-color: #18181F; border-width: 1px; border-color: #2E2E3A; flex-direction: column; justify-content: center; align-items: center; }
+  .rt-l { font-size: 11px; color: #8E8E93; }
+  .rt-v { margin-top: 4px; font-size: 14px; font-weight: bold; color: #FFFFFF; }
+  .done { position: absolute; left: 75px; top: 352px; width: 240px; height: 48px; border-radius: 24px; background-color: #74E1E2; justify-content: center; align-items: center; }
+  .done-t { font-size: 17px; font-weight: bold; color: #050810; }
+</style>

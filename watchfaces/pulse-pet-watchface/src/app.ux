@@ -1,0 +1,3 @@
+<script>
+  // 表盘模式下不加载 app.ux，保留占位文件以兼容 blueos-pack
+</script>

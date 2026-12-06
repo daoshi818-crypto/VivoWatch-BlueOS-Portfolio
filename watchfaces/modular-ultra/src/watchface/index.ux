@@ -1,0 +1,840 @@
+<template>
+  <stack class="wrap">
+    <!-- Active view: Modular Ultra Multi-Color Orange + Dynamic Curved Rulers + Minimalist Diet Card -->
+    <stack class="container" show="{{!isAod}}">
+      <image class="bg-img" src="{{bgSrc}}"></image>
+
+      <!-- Dynamic percentage-lit curved side rulers (redrawn only on AQI/UV/theme change) -->
+      <canvas id="rulerL" class="ruler-l"></canvas>
+      <canvas id="rulerR" class="ruler-r"></canvas>
+
+      <!-- Top of rulers: Metric names (e.g. 空气 / 紫外) -->
+      <text class="top-l" style="color: {{cSec}}">空气</text>
+      <text class="top-r" style="color: {{cSec}}">{{uvTitle}}</text>
+
+      <!-- Bottom of rulers: Live status words (e.g. 轻度 / 适中) -->
+      <text class="bot-l" style="color: {{cRuler}}">{{aqiStatus}}</text>
+      <text class="bot-r" style="color: {{cRuler}}">{{uvStatus}}</text>
+
+      <!-- Chinese compact date cleanly below red notification dot -->
+      <text class="date-txt" style="color: {{cSec}}">{{dateText}}</text>
+
+      <!-- Bold Apple Watch Ultra proportional numerals (Barlow 600) -->
+      <image class="dig" style="left: {{h1X}}px; width: {{h1W}}px;" src="{{h1Src}}"></image>
+      <image class="dig" style="left: {{h2X}}px; width: {{h2W}}px;" src="{{h2Src}}"></image>
+      <image class="dig" style="left: {{colX}}px; width: 20px;" src="{{colSrc}}"></image>
+      <image class="dig" style="left: {{m1X}}px; width: {{m1W}}px;" src="{{m1Src}}"></image>
+      <image class="dig" style="left: {{m2X}}px; width: {{m2W}}px;" src="{{m2Src}}"></image>
+
+      <!-- Middle Ultra-Clean Apple-Style Diet Card (x=46..344, y=172..282) -->
+      <text class="diet-empty-title" if="{{!hasDiet}}" style="color: {{cTop}}">今日饮食</text>
+      <text class="diet-empty-sub" if="{{!hasDiet}}" style="color: {{cMuted}}">{{diagMsg || syncLabel}}</text>
+
+      <text class="diet-main" if="{{hasDiet}}" style="color: {{cTop}}">{{dietMainTxt}}</text>
+      <text class="diet-rem" if="{{hasDiet}}" style="color: {{dietOver ? cAlert : cPri}}">{{dietPill}}</text>
+      <div class="cal-track" if="{{hasDiet}}" style="background-color: {{cTrack}}"></div>
+      <div class="cal-fill" if="{{hasDiet}}" show="{{calBarW > 0}}" style="width: {{calBarW}}px; background-color: {{dietOver ? cAlert : cPri}}"></div>
+      <text class="macro-line" if="{{hasDiet}}" style="color: {{cSec}}">{{diagMsg || macroSummary}}</text>
+
+      <!-- Bottom 3 large 92px 270° open-bottom Apple Ultra rings (Multi-color when Ultra theme active) -->
+      <canvas id="arcTemp" class="arc-l"></canvas>
+      <text class="sd-val-l" style="color: {{cTop}}">{{tempCur}}</text>
+      <text class="sd-sub-l" style="color: {{isMulti ? '#FFD60A' : cSec}}">{{tempRange}}</text>
+
+      <canvas id="arcBat" class="arc-m"></canvas>
+      <text class="sd-val-m" style="color: {{cTop}}">{{batText}}</text>
+      <text class="sd-sub-m" style="color: {{isMulti ? '#5AC8FA' : cSec}}">电量</text>
+
+      <canvas id="arcHr" class="arc-r"></canvas>
+      <text class="sd-val-r" style="color: {{cTop}}">{{hrText}}</text>
+      <text class="sd-sub-r" style="color: {{isMulti ? '#FF6984' : cSec}}">BPM</text>
+
+      <!-- Tap hotspots -->
+      <div class="tap-diet" onclick="onTapDiet"></div>
+      <div class="tap-l" onclick="refreshWeather"></div>
+      <div class="tap-m" onclick="refreshBattery"></div>
+      <div class="tap-r" onclick="onTapHeart"></div>
+    </stack>
+
+    <!-- AOD dimmed view -->
+    <stack class="container" show="{{isAod}}">
+      <text class="date-txt" style="color: {{cAodSec}}">{{dateText}}</text>
+      <image class="dig" style="left: {{h1X}}px; width: {{h1W}}px;" src="{{aodH1Src}}"></image>
+      <image class="dig" style="left: {{h2X}}px; width: {{h2W}}px;" src="{{aodH2Src}}"></image>
+      <image class="dig" style="left: {{colX}}px; width: 20px;" src="/assets/t/aod/dc.png"></image>
+      <image class="dig" style="left: {{m1X}}px; width: {{m1W}}px;" src="{{aodM1Src}}"></image>
+      <image class="dig" style="left: {{m2X}}px; width: {{m2W}}px;" src="{{aodM2Src}}"></image>
+    </stack>
+  </stack>
+</template>
+
+<script>
+import battery from '@blueos.hardware.battery'
+import health from '@blueos.health.health'
+import event from '@blueos.app.event.eventManager'
+import storage from '@blueos.storage.storage'
+
+import { THEMES, PREFS_KEY, getThemeById } from './themes.js'
+import {
+  connectDietLink,
+  requestDietRefresh,
+  disconnectDietLink,
+  isSnapshotToday,
+  formatSyncStatus,
+} from './diet-link.js'
+
+const CN_WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const PREFS_EVENT = 'mu.watchface.PREFS_CHANGED'
+const THERMAL_STOPS = [
+  [48, 209, 88],
+  [168, 224, 54],
+  [255, 214, 10],
+  [255, 159, 10],
+  [255, 69, 58],
+]
+
+function pad2(n) { return n < 10 ? '0' + n : '' + n }
+function clamp01(v) { return !v || v < 0 ? 0 : (v > 1 ? 1 : v) }
+function digitWidth(ch) { return ch === '1' ? 42 : 60 }
+
+function extractHrValue(res) {
+  if (!res) return 0
+  if (Array.isArray(res)) {
+    for (let i = 0; i < res.length; i++) {
+      const item = res[i]
+      if (!item) continue
+      const v = item.data && item.data.value != null ? Number(item.data.value) : Number(item.value)
+      if (v >= 30 && v <= 230) return Math.round(v)
+    }
+    return 0
+  }
+  const v = res.data && res.data.value != null ? Number(res.data.value) : Number(res.value)
+  return v >= 30 && v <= 230 ? Math.round(v) : 0
+}
+
+// Parametric curved side ruler point (t = 0 bottom -> t = 1 top, screen space 390x450)
+function sideRulerPoint(side, t) {
+  const r = 82, cyBot = 352, cyTop = 98, cxL = 92
+  const aSpan = (38 * Math.PI) / 180
+  const arcLen = r * aSpan
+  const midLen = cyBot - cyTop
+  const total = arcLen * 2 + midLen
+  const d = clamp01(t) * total
+  let x, y, nx, ny
+  if (d < arcLen) {
+    const a = (142 * Math.PI) / 180 + d / r
+    x = cxL + Math.cos(a) * r
+    y = cyBot + Math.sin(a) * r
+    nx = -Math.cos(a)
+    ny = -Math.sin(a)
+  } else if (d < arcLen + midLen) {
+    x = cxL - r
+    y = cyBot - (d - arcLen)
+    nx = 1
+    ny = 0
+  } else {
+    const a = Math.PI + (d - arcLen - midLen) / r
+    x = cxL + Math.cos(a) * r
+    y = cyTop + Math.sin(a) * r
+    nx = -Math.cos(a)
+    ny = -Math.sin(a)
+  }
+  if (side === 'right') return { x: 390 - x, y, nx: -nx, ny }
+  return { x, y, nx, ny }
+}
+
+export default {
+  data() {
+    const t = THEMES[0]
+    return {
+      isAod: false,
+      themeId: t.id,
+      isMulti: !!t.multiColor,
+      cTop: t.primaryTop,
+      cPri: t.primary,
+      cSec: t.secondary,
+      cMuted: t.muted,
+      cTrack: t.track,
+      cAlert: t.alert,
+      cRuler: t.rulerColor,
+      cRulerDim: t.rulerDim,
+      cAodSec: t.aodSecondary,
+
+      bgSrc: '/assets/t/' + t.id + '/bg.png',
+      h1Src: '/assets/t/' + t.id + '/d1.png',
+      h2Src: '/assets/t/' + t.id + '/d0.png',
+      colSrc: '/assets/t/' + t.id + '/dc.png',
+      m1Src: '/assets/t/' + t.id + '/d0.png',
+      m2Src: '/assets/t/' + t.id + '/d9.png',
+      aodH1Src: '/assets/t/aod/d1.png',
+      aodH2Src: '/assets/t/aod/d0.png',
+      aodM1Src: '/assets/t/aod/d0.png',
+      aodM2Src: '/assets/t/aod/d9.png',
+
+      h1X: 77, h1W: 42,
+      h2X: 116, h2W: 60,
+      colX: 175,
+      m1X: 194, m1W: 60,
+      m2X: 251, m2W: 60,
+
+      dateText: '12月4日周五',
+
+      // Minimalist Diet Card state
+      hasDiet: false,
+      dietMainTxt: '',
+      dietPill: '',
+      dietOver: false,
+      calBarW: 0,
+      macroSummary: '',
+      syncLabel: '轻点同步饮食日记',
+      diagMsg: '',
+
+      // Top metric title & Bottom live status for Left (AQI) and Right (UV/Daylight) curved rulers
+      aqiStatus: '待测',
+      uvTitle: '紫外',
+      uvStatus: '待测',
+
+      // Bottom 3 circles: Weather, Battery, Heart Rate
+      tempCur: '--',
+      tempRange: '--  --',
+      batText: '85',
+      hrText: '--',
+    }
+  },
+
+  onInit() {
+    this._subs = []
+    this._hidden = false
+    this._ready = false
+    this._arcCache = {}
+    this._rulerCache = {}
+    this._batPct = 85
+    this._hr = 0
+    this._tempPct = 50
+    this._aqiRatio = 0.22
+    this._uvRatio = 0.25
+    this._diet = null
+    this._linked = false
+    this._linkTimer = null
+    this._diagTimer = null
+    this._lastMinKey = ''
+    this._lastHrFetch = 0
+    this._hrSubActive = false
+    this._hrSubTimer = null
+    this._hrBootTimer = null
+
+    this.refreshTime(true)
+    this.loadPrefs()
+    this.refreshBattery()
+    this.initWeather()
+    this.refreshHeartRate(true)
+
+    this.sub('usual.event.TIME_TICK', () => { this.refreshTime(false) })
+    this.sub('usual.event.DATE_CHANGED', () => { this.refreshTime(true); this.applyDietView() })
+    this.sub('usual.event.BATTERY_CHANGED', () => { this.refreshBattery() })
+    this.sub('usual.event.SCREEN_AOD', () => { this.enterAod() })
+    this.sub('usual.event.SCREEN_ON', () => { this.exitAod() })
+    this.sub('usual.event.SCREEN_OFF', () => { this.onScreenOff() })
+    this.sub(PREFS_EVENT, (e) => {
+      const p = e && e.params
+      if (p && p.themeId) {
+        this.applyTheme(p.themeId)
+      } else {
+        this.loadPrefs()
+      }
+    })
+  },
+
+  onReady() {
+    this._ready = true
+    this.redrawRulers(true)
+    this.redrawSubdials(true)
+    this.scheduleDietLink()
+    this._hrBootTimer = setTimeout(() => {
+      this._hrBootTimer = null
+      if (!this._hr) this.refreshHeartRate(true)
+    }, 400)
+  },
+
+  onShow() {
+    this._hidden = false
+    this.isAod = false
+    this.loadPrefs()
+    this.refreshTime(false)
+    this.refreshBattery()
+    this.refreshWeather()
+    this.refreshHeartRate(false)
+    this.applyDietView()
+    this.redrawRulers(false)
+    this.redrawSubdials(false)
+    this.scheduleDietLink()
+  },
+
+  onHide() { this._hidden = true; this.stopOneShotHr() },
+  onScreenAod() { this.enterAod() },
+  onScreenOn() { this.exitAod() },
+  onScreenOff() { this._hidden = true; this.stopOneShotHr() },
+
+  enterAod() {
+    this.isAod = true
+    this.stopOneShotHr()
+    this.refreshTime(false)
+  },
+
+  exitAod() {
+    this.isAod = false
+    this._hidden = false
+    this.refreshTime(false)
+    this.refreshBattery()
+    this.refreshWeather()
+    this.refreshHeartRate(false)
+    this.applyDietView()
+    this.redrawRulers(true)
+    this.redrawSubdials(true)
+  },
+
+  onDestroy() {
+    this.stopOneShotHr()
+    if (this._diagTimer) { clearTimeout(this._diagTimer); this._diagTimer = null }
+    if (this._hrBootTimer) { clearTimeout(this._hrBootTimer); this._hrBootTimer = null }
+    if (this._linkTimer) { clearTimeout(this._linkTimer); this._linkTimer = null }
+    disconnectDietLink()
+    this._linked = false
+    try {
+      for (let i = 0; i < this._subs.length; i++) event.unsubscribe({ id: this._subs[i] })
+    } catch (e) {}
+    this._subs = []
+  },
+
+  sub(name, cb) {
+    try {
+      const id = event.subscribe({ eventName: name, callback: cb })
+      if (typeof id === 'number') this._subs.push(id)
+    } catch (e) {}
+  },
+
+  flashDiag(msg) {
+    this.diagMsg = msg
+    if (this._diagTimer) clearTimeout(this._diagTimer)
+    this._diagTimer = setTimeout(() => { this._diagTimer = null; this.diagMsg = '' }, 2600)
+  },
+
+  loadPrefs() {
+    try {
+      storage.get({
+        key: PREFS_KEY,
+        default: '',
+        success: (raw) => {
+          if (!raw) return
+          try {
+            const p = typeof raw === 'string' ? JSON.parse(raw) : raw
+            if (p && p.themeId) this.applyTheme(p.themeId)
+          } catch (e) {}
+        },
+        fail: () => {},
+      })
+    } catch (e) {}
+  },
+
+  applyTheme(id) {
+    const t = getThemeById(id)
+    this.themeId = t.id
+    this.isMulti = !!t.multiColor
+    this.cTop = t.primaryTop
+    this.cPri = t.primary
+    this.cSec = t.secondary
+    this.cMuted = t.muted
+    this.cTrack = t.track
+    this.cAlert = t.alert
+    this.cRuler = t.rulerColor
+    this.cRulerDim = t.rulerDim
+    this.cAodSec = t.aodSecondary
+    this.bgSrc = '/assets/t/' + t.id + '/bg.png'
+    this.colSrc = '/assets/t/' + t.id + '/dc.png'
+    this.refreshTime(true)
+    this.redrawRulers(true)
+    this.redrawSubdials(true)
+  },
+
+  refreshTime(forceDigits) {
+    const now = new Date()
+    const dStr = (now.getMonth() + 1) + '月' + now.getDate() + '日' + CN_WEEK[now.getDay()]
+    if (this.dateText !== dStr) this.dateText = dStr
+    const hh = pad2(now.getHours())
+    const mm = pad2(now.getMinutes())
+    const minKey = this.themeId + '|' + hh + mm
+    if (!forceDigits && this._lastMinKey === minKey) return
+    this._lastMinKey = minKey
+
+    const w1 = digitWidth(hh[0]), w2 = digitWidth(hh[1]), wc = 20
+    const w3 = digitWidth(mm[0]), w4 = digitWidth(mm[1])
+    const pairGap = -3, colGap = -1
+    const totalW = w1 + pairGap + w2 + colGap + wc + colGap + w3 + pairGap + w4
+    let cur = Math.round((390 - totalW) / 2)
+
+    this.h1X = cur; this.h1W = w1; cur += w1 + pairGap
+    this.h2X = cur; this.h2W = w2; cur += w2 + colGap
+    this.colX = cur; cur += wc + colGap
+    this.m1X = cur; this.m1W = w3; cur += w3 + pairGap
+    this.m2X = cur; this.m2W = w4
+
+    const base = '/assets/t/' + this.themeId + '/d'
+    this.h1Src = base + hh[0] + '.png'
+    this.h2Src = base + hh[1] + '.png'
+    this.m1Src = base + mm[0] + '.png'
+    this.m2Src = base + mm[1] + '.png'
+    this.aodH1Src = '/assets/t/aod/d' + hh[0] + '.png'
+    this.aodH2Src = '/assets/t/aod/d' + hh[1] + '.png'
+    this.aodM1Src = '/assets/t/aod/d' + mm[0] + '.png'
+    this.aodM2Src = '/assets/t/aod/d' + mm[1] + '.png'
+  },
+
+  redrawRulers(force) {
+    if (!this._ready || this.isAod || this._hidden) return
+    this._drawSideRuler('rulerL', 'left', this._aqiRatio, force)
+    this._drawSideRuler('rulerR', 'right', this._uvRatio, force)
+  },
+
+  _drawSideRuler(id, side, ratio, force) {
+    const count = 48
+    const activeIdx = Math.round(clamp01(ratio) * count)
+    const cacheKey = activeIdx + '|' + this.cRuler + '|' + this.cRulerDim
+    if (!force && this._rulerCache[id] === cacheKey) return
+    try {
+      const el = this.$element(id)
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const cw = 58, ch = 376
+      if (el.width !== cw) { el.width = cw; el.height = ch }
+      else { ctx.clearRect(0, 0, cw, ch) }
+
+      const ox = side === 'left' ? 0 : 332
+      const oy = 36
+      ctx.lineCap = 'round'
+      for (let i = 0; i <= count; i++) {
+        const pt = sideRulerPoint(side, i / count)
+        const isNeedle = i === activeIdx
+        const isMajor = i % 6 === 0
+        const isLit = i <= activeIdx
+        const len = isNeedle ? 17 : (isMajor ? 11 : 6.5)
+        const x0 = pt.x - ox
+        const y0 = pt.y - oy
+        ctx.beginPath()
+        ctx.moveTo(x0, y0)
+        ctx.lineTo(x0 + pt.nx * len, y0 + pt.ny * len)
+        ctx.lineWidth = isNeedle ? 3.4 : (isMajor ? 1.8 : 1.15)
+        ctx.strokeStyle = isNeedle ? '#FFB074' : (isLit ? this.cRuler : this.cRulerDim)
+        ctx.stroke()
+      }
+      this._rulerCache[id] = cacheKey
+    } catch (e) {}
+  },
+
+  refreshBattery() {
+    try {
+      if (typeof battery.getStatusSync === 'function') {
+        const bs = battery.getStatusSync()
+        if (bs && typeof bs.level === 'number') {
+          this._batPct = Math.max(0, Math.min(100, Math.round(bs.level * 100)))
+          this.batText = String(this._batPct)
+          this.redrawSubdials(false)
+          return
+        }
+      }
+    } catch (e) {}
+    try {
+      battery.getStatus({
+        success: (data) => {
+          if (data && typeof data.level === 'number') {
+            this._batPct = Math.max(0, Math.min(100, Math.round(data.level * 100)))
+            this.batText = String(this._batPct)
+            this.redrawSubdials(false)
+          }
+        },
+        fail: () => {},
+      })
+    } catch (e) {}
+  },
+
+  initWeather() {
+    this.refreshWeather()
+    this.sub('event.weather.UPDATE', () => { this.refreshWeather() })
+    try {
+      event.publish({ eventName: 'usual.event.WEATHER_GET', options: { params: {}, permissions: ['all'] } })
+    } catch (e) {}
+  },
+
+  refreshWeather() {
+    let w = null
+    try {
+      if (typeof storage.getSync === 'function') {
+        w = storage.getSync({ key: 'weather.WEATHER_INFO_G', global: true })
+        if (typeof w === 'string') {
+          try { w = JSON.parse(w) } catch (e) { w = null }
+        }
+      }
+    } catch (e) { w = null }
+
+    if (w && w.CURRENT_TEMPERATURE != null) {
+      const cur = Math.round(Number(w.CURRENT_TEMPERATURE))
+      const lo = w.LOWEST_TEMPERATURE != null ? Math.round(Number(w.LOWEST_TEMPERATURE)) : cur - 4
+      const hi = w.MAXIMUM_TEMPERATURE != null ? Math.round(Number(w.MAXIMUM_TEMPERATURE)) : cur + 4
+      this.tempCur = String(cur)
+      this.tempRange = lo + '  ' + hi
+      const span = Math.max(1, hi - lo)
+      this._tempPct = Math.max(5, Math.min(95, Math.round(((cur - lo) / span) * 100)))
+      this.redrawSubdials(false)
+    }
+
+    // Left Curved Ruler: Air Quality AQI (0-200) -> Top: 空气, Bottom: 优 / 良 / 轻度 / 污染
+    const aqiInvalid = !w || w.AIR_QUALITY === 255 || (w.AIR_Q_VALUE == null && w.AIR_QUALITY == null)
+    if (!aqiInvalid) {
+      const val = Number(w.AIR_Q_VALUE)
+      if (!isNaN(val) && val >= 0) {
+        this._aqiRatio = Math.max(0.08, clamp01(val / 200))
+        if (val <= 50) this.aqiStatus = '优'
+        else if (val <= 100) this.aqiStatus = '良'
+        else if (val <= 150) this.aqiStatus = '轻度'
+        else this.aqiStatus = '污染'
+      } else {
+        const lv = Number(w.AIR_QUALITY)
+        this._aqiRatio = Math.max(0.12, clamp01(lv / 5))
+        this.aqiStatus = lv <= 1 ? '优' : (lv === 2 ? '良' : (lv === 3 ? '轻度' : '污染'))
+      }
+    } else {
+      this._aqiRatio = 0.14
+      this.aqiStatus = '待测'
+    }
+
+    // Right Curved Ruler: UV Index (0-5) with smooth Daylight Progress fallback
+    const hasUv = w && w.UV_RAYS != null && !isNaN(Number(w.UV_RAYS)) && Number(w.UV_RAYS) >= 0 && Number(w.UV_RAYS) <= 15
+    if (hasUv) {
+      const uv = Math.round(Number(w.UV_RAYS))
+      const isNight = w.DAY_OR_NIGHT === 0
+      if (isNight && uv === 0) {
+        this.uvTitle = '日照'
+        this._uvRatio = 0.08
+        this.uvStatus = '夜间'
+      } else {
+        this.uvTitle = '紫外'
+        this._uvRatio = Math.max(0.12, clamp01(uv / 5))
+        if (uv <= 1) this.uvStatus = '偏弱'
+        else if (uv === 2) this.uvStatus = '适中'
+        else if (uv === 3) this.uvStatus = '较强'
+        else this.uvStatus = '极强'
+      }
+    } else if (w && w.SUNRISE_TIME && w.SUNSET_TIME && w.SUNSET_TIME > w.SUNRISE_TIME) {
+      this.uvTitle = '日照'
+      const nowSec = Math.floor(Date.now() / 1000)
+      const sr = Number(w.SUNRISE_TIME)
+      const ss = Number(w.SUNSET_TIME)
+      if (nowSec < sr || nowSec > ss) {
+        this._uvRatio = 0.08
+        this.uvStatus = '夜间'
+      } else {
+        const p = clamp01((nowSec - sr) / (ss - sr))
+        this._uvRatio = Math.max(0.12, Math.sin(p * Math.PI))
+        if (p < 0.22) this.uvStatus = '晨间'
+        else if (p < 0.78) this.uvStatus = '白昼'
+        else this.uvStatus = '黄昏'
+      }
+    } else {
+      this.uvTitle = '日照'
+      const h = new Date().getHours()
+      if (h >= 6 && h < 10) { this._uvRatio = 0.42; this.uvStatus = '晨间' }
+      else if (h >= 10 && h < 17) { this._uvRatio = 0.78; this.uvStatus = '白昼' }
+      else if (h >= 17 && h < 19) { this._uvRatio = 0.35; this.uvStatus = '黄昏' }
+      else { this._uvRatio = 0.08; this.uvStatus = '夜间' }
+    }
+
+    this.redrawRulers(false)
+  },
+
+  setHeartRate(bpm) {
+    if (!bpm || bpm < 30 || bpm > 230) return
+    if (this._hr !== bpm) {
+      this._hr = bpm
+      this.hrText = String(bpm)
+      this.redrawSubdials(false)
+    }
+  },
+
+  refreshHeartRate(force) {
+    const nowMs = Date.now()
+    if (!force && nowMs - this._lastHrFetch < 60000) return
+    this._lastHrFetch = nowMs
+    try {
+      health.getRecentSamples({
+        dataTypes: [health.DATA_TYPES.HEART_RATE],
+        success: (res) => {
+          const bpm = extractHrValue(res)
+          if (bpm > 0) this.setHeartRate(bpm)
+          else this.startOneShotHr()
+        },
+        fail: () => { this.startOneShotHr() },
+      })
+    } catch (e) { this.startOneShotHr() }
+  },
+
+  startOneShotHr() {
+    if (this._hrSubActive || this.isAod || this._hidden) return
+    this._hrSubActive = true
+    try {
+      health.subscribeSample({
+        dataType: health.DATA_TYPES.HEART_RATE,
+        callback: (sample) => {
+          const bpm = extractHrValue(sample)
+          if (bpm > 0) { this.setHeartRate(bpm); this.stopOneShotHr() }
+        },
+        fail: () => { this.stopOneShotHr() },
+      })
+      this._hrSubTimer = setTimeout(() => { this.stopOneShotHr() }, 8000)
+    } catch (e) { this._hrSubActive = false }
+  },
+
+  stopOneShotHr() {
+    if (this._hrSubTimer) { clearTimeout(this._hrSubTimer); this._hrSubTimer = null }
+    if (!this._hrSubActive) return
+    this._hrSubActive = false
+    try { health.unsubscribeSample({ dataType: health.DATA_TYPES.HEART_RATE }) } catch (e) {}
+  },
+
+  scheduleDietLink() {
+    if (this._linked || this._linkTimer) return
+    this._linkTimer = setTimeout(() => {
+      this._linkTimer = null
+      if (this._linked) return
+      this._linked = true
+      connectDietLink(
+        (snap) => {
+          this._diet = snap
+          if (snap && snap.updatedAt) {
+            const t = new Date(snap.updatedAt)
+            this.syncLabel = '同步 ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes())
+          } else {
+            this.syncLabel = '轻点同步饮食日记'
+          }
+          this.applyDietView()
+        },
+        (status) => {
+          if (status === 'synced') return
+          this.syncLabel = formatSyncStatus(status)
+          if (this.hasDiet && (status === 'timeout' || status === 'offline' || (status && status.indexOf('err:') === 0))) {
+            this.flashDiag(this.syncLabel)
+          }
+        }
+      )
+    }, 1500)
+  },
+
+  applyDietView() {
+    const raw = this._diet
+    let d = null
+    if (raw) {
+      if (isSnapshotToday(raw, new Date())) d = raw
+      else if (raw.hasData && raw.goal > 0) {
+        d = {
+          hasData: true, consumed: 0, goal: raw.goal,
+          macros: raw.macros ? {
+            carbs: { g: 0, goalG: raw.macros.carbs.goalG },
+            protein: { g: 0, goalG: raw.macros.protein.goalG },
+            fat: { g: 0, goalG: raw.macros.fat.goalG },
+          } : null,
+        }
+      }
+    }
+    const hasGoal = Boolean(d && d.hasData && d.goal > 0)
+    this.hasDiet = hasGoal
+    if (!hasGoal) {
+      this.dietMainTxt = ''
+      this.dietPill = ''
+      this.dietOver = false
+      this.calBarW = 0
+      this.macroSummary = ''
+      return
+    }
+    const consumed = d.consumed, goal = d.goal, diff = goal - consumed, isOver = diff < 0
+    this.dietMainTxt = consumed + ' / ' + goal + ' kcal'
+    this.dietOver = isOver
+    this.dietPill = (isOver ? '超 ' : '剩 ') + Math.abs(diff)
+    const ratio = clamp01(consumed / goal)
+    this.calBarW = ratio > 0 ? Math.max(6, Math.round(266 * ratio)) : 0
+    const m = d.macros
+    if (m) {
+      this.macroSummary = '碳 ' + m.carbs.g + 'g  ·  蛋 ' + m.protein.g + 'g  ·  脂 ' + m.fat.g + 'g'
+    } else {
+      this.macroSummary = this.syncLabel
+    }
+  },
+
+  onTapDiet() {
+    if (this.isAod) return
+    if (!this._linked) this.scheduleDietLink()
+    const ok = requestDietRefresh()
+    if (ok) {
+      this.syncLabel = '同步中…'
+      if (this.hasDiet) this.flashDiag('同步中…')
+    }
+  },
+
+  onTapHeart() {
+    if (this.isAod) return
+    this.refreshHeartRate(true)
+  },
+
+  redrawSubdials(force) {
+    if (!this._ready || this.isAod || this._hidden) return
+    if (this.isMulti) {
+      this._drawThermalRing('arcTemp', this._tempPct, force)
+      const batColor = this._batPct <= 20 ? '#FF453A' : (this._batPct <= 30 ? '#FF9F0A' : '#32ADE6')
+      this._drawRing('arcBat', this._batPct, batColor, '#1B2D3D', force)
+      this._drawRing('arcHr', this._hr > 0 ? Math.min(100, Math.round((this._hr / 160) * 100)) : 0, '#FF375F', '#331920', force)
+    } else {
+      this._drawRing('arcTemp', this._tempPct, this.cPri, this.cTrack, force)
+      this._drawRing('arcBat', this._batPct, this.cPri, this.cTrack, force)
+      this._drawRing('arcHr', this._hr > 0 ? Math.min(100, Math.round((this._hr / 160) * 100)) : 0, this.cPri, this.cTrack, force)
+    }
+  },
+
+  _drawThermalRing(id, percent, force) {
+    const pct = Math.max(5, Math.min(95, Math.round(percent || 50)))
+    const cacheKey = 'thermal|' + pct
+    if (!force && this._arcCache[id] === cacheKey) return
+    try {
+      const el = this.$element(id)
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const size = 92, cx = 46, cy = 46, r = 40
+      if (el.width !== size) { el.width = size; el.height = size }
+      else { ctx.clearRect(0, 0, size, size) }
+      const startA = (135 * Math.PI) / 180
+      const spanA = (270 * Math.PI) / 180
+      const segs = 24
+      ctx.lineWidth = 5.6
+      for (let i = 0; i < segs; i++) {
+        const t = i / (segs - 1)
+        const pos = t * (THERMAL_STOPS.length - 1)
+        const idx = Math.min(THERMAL_STOPS.length - 2, Math.floor(pos))
+        const f = pos - idx
+        const R = Math.round(THERMAL_STOPS[idx][0] + (THERMAL_STOPS[idx + 1][0] - THERMAL_STOPS[idx][0]) * f)
+        const G = Math.round(THERMAL_STOPS[idx][1] + (THERMAL_STOPS[idx + 1][1] - THERMAL_STOPS[idx][1]) * f)
+        const B = Math.round(THERMAL_STOPS[idx][2] + (THERMAL_STOPS[idx + 1][2] - THERMAL_STOPS[idx][2]) * f)
+        const a0 = startA + (spanA * i) / segs
+        const a1 = startA + (spanA * (i + 1.15)) / segs
+        ctx.lineCap = (i === 0 || i === segs - 1) ? 'round' : 'butt'
+        ctx.beginPath()
+        ctx.strokeStyle = 'rgb(' + R + ',' + G + ',' + B + ')'
+        ctx.arc(cx, cy, r, a0, Math.min(startA + spanA, a1), false)
+        ctx.stroke()
+      }
+      const dotA = startA + (spanA * pct) / 100
+      const dx = cx + Math.cos(dotA) * r
+      const dy = cy + Math.sin(dotA) * r
+      ctx.beginPath()
+      ctx.arc(dx, dy, 5.2, 0, Math.PI * 2)
+      ctx.fillStyle = '#161618'
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(dx, dy, 3.6, 0, Math.PI * 2)
+      ctx.fillStyle = '#FFFFFF'
+      ctx.fill()
+      this._arcCache[id] = cacheKey
+    } catch (e) {}
+  },
+
+  _drawRing(id, percent, strokeColor, trackColor, force) {
+    const pct = Math.max(0, Math.min(100, Math.round(percent || 0)))
+    const cacheKey = pct + '|' + strokeColor + '|' + trackColor
+    if (!force && this._arcCache[id] === cacheKey) return
+    try {
+      const el = this.$element(id)
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const size = 92, r = 40
+      if (el.width !== size) { el.width = size; el.height = size }
+      else { ctx.clearRect(0, 0, size, size) }
+      const startA = (135 * Math.PI) / 180
+      const spanA = (270 * Math.PI) / 180
+      ctx.lineWidth = 5.6
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.strokeStyle = trackColor
+      ctx.arc(size / 2, size / 2, r, startA, startA + spanA, false)
+      ctx.stroke()
+      if (pct > 0) {
+        ctx.beginPath()
+        ctx.strokeStyle = strokeColor
+        ctx.arc(size / 2, size / 2, r, startA, startA + (spanA * pct) / 100, false)
+        ctx.stroke()
+      }
+      this._arcCache[id] = cacheKey
+    } catch (e) {}
+  },
+}
+</script>
+
+<style>
+.wrap { width: 390px; height: 450px; background-color: #000000; }
+.container { width: 390px; height: 450px; background-color: #000000; }
+.bg-img { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+
+/* Dynamic curved side ruler canvases */
+.ruler-l { position: absolute; left: 0px;   top: 36px; width: 58px; height: 376px; }
+.ruler-r { position: absolute; left: 332px; top: 36px; width: 58px; height: 376px; }
+
+/* Metric name at TOP of ruler, live status word at BOTTOM of ruler */
+.top-l { position: absolute; left: 48px;  top: 19px; width: 70px; height: 18px; line-height: 18px; text-align: left;  font-size: 13px; font-weight: 600; }
+.top-r { position: absolute; left: 272px; top: 19px; width: 70px; height: 18px; line-height: 18px; text-align: right; font-size: 13px; font-weight: 600; }
+.bot-l { position: absolute; left: 48px;  top: 411px; width: 70px; height: 18px; line-height: 18px; text-align: left;  font-size: 13px; font-weight: 700; }
+.bot-r { position: absolute; left: 272px; top: 411px; width: 70px; height: 18px; line-height: 18px; text-align: right; font-size: 13px; font-weight: 700; }
+
+.date-txt {
+  position: absolute;
+  left: 85px;
+  top: 39px;
+  width: 220px;
+  height: 26px;
+  line-height: 26px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.dig {
+  position: absolute;
+  top: 68px;
+  height: 92px;
+}
+
+/* Middle Ultra-Clean Apple-Style Diet Card (x=46..344, y=172..282) */
+.diet-empty-title { position: absolute; left: 64px; top: 199px; width: 262px; height: 26px; line-height: 26px; font-size: 19px; font-weight: 600; }
+.diet-empty-sub   { position: absolute; left: 64px; top: 231px; width: 262px; height: 20px; line-height: 20px; font-size: 13px; font-weight: 400; }
+
+.diet-main  { position: absolute; left: 62px;  top: 188px; width: 194px; height: 26px; line-height: 26px; font-size: 18px; font-weight: 700; }
+.diet-rem   { position: absolute; left: 254px; top: 191px; width: 74px;  height: 20px; line-height: 20px; text-align: right; font-size: 13px; font-weight: 600; }
+.cal-track  { position: absolute; left: 62px;  top: 222px; width: 266px; height: 5px;  border-radius: 3px; }
+.cal-fill   { position: absolute; left: 62px;  top: 222px; height: 5px;  border-radius: 3px; }
+.macro-line { position: absolute; left: 62px;  top: 242px; width: 266px; height: 20px; line-height: 20px; font-size: 13px; font-weight: 500; }
+
+/* Bottom 3 large 92px 270° subdials (cx=84, 195, 306; cy=348) */
+.arc-l { position: absolute; left: 38px;  top: 302px; width: 92px; height: 92px; }
+.arc-m { position: absolute; left: 149px; top: 302px; width: 92px; height: 92px; }
+.arc-r { position: absolute; left: 260px; top: 302px; width: 92px; height: 92px; }
+
+.sd-val-l { position: absolute; left: 45px;  top: 332px; width: 78px; height: 30px; line-height: 30px; text-align: center; font-size: 26px; font-weight: 700; }
+.sd-sub-l { position: absolute; left: 45px;  top: 374px; width: 78px; height: 16px; line-height: 16px; text-align: center; font-size: 12px; font-weight: 600; }
+
+.sd-val-m { position: absolute; left: 156px; top: 332px; width: 78px; height: 30px; line-height: 30px; text-align: center; font-size: 26px; font-weight: 700; }
+.sd-sub-m { position: absolute; left: 156px; top: 374px; width: 78px; height: 16px; line-height: 16px; text-align: center; font-size: 12px; font-weight: 700; }
+
+.sd-val-r { position: absolute; left: 267px; top: 332px; width: 78px; height: 30px; line-height: 30px; text-align: center; font-size: 26px; font-weight: 700; }
+.sd-sub-r { position: absolute; left: 267px; top: 374px; width: 78px; height: 16px; line-height: 16px; text-align: center; font-size: 12px; font-weight: 700; }
+
+.tap-diet { position: absolute; left: 46px;  top: 172px; width: 298px; height: 110px; }
+.tap-l    { position: absolute; left: 38px;  top: 302px; width: 92px;  height: 92px; }
+.tap-m    { position: absolute; left: 149px; top: 302px; width: 92px;  height: 92px; }
+.tap-r    { position: absolute; left: 260px; top: 302px; width: 92px;  height: 92px; }
+</style>

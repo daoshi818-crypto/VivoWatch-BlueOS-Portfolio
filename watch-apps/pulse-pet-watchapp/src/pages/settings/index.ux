@@ -1,0 +1,118 @@
+<template>
+  <stack class="wrap">
+    <canvas id="trendCv" class="full-cv"></canvas>
+    <div class="back-btn" onclick="onBack">
+      <text class="back-t">‹</text>
+    </div>
+    <text class="title">今日压力与设置</text>
+    <text class="sec-h">最近 7 次压力值记录 (1–99)</text>
+
+    <text class="sec-s">压力判定灵敏度</text>
+    <div class="sens-row">
+      <div class="sp" style="border-color: {{sensitivity === 'relaxed' ? '#30D158' : '#26262E'}};" onclick="pickSens('relaxed')">
+        <text class="sp-t">偏宽松</text>
+      </div>
+      <div class="sp" style="border-color: {{sensitivity === 'standard' ? '#5AC8FA' : '#26262E'}};" onclick="pickSens('standard')">
+        <text class="sp-t">标准</text>
+      </div>
+      <div class="sp" style="border-color: {{sensitivity === 'sensitive' ? '#FFD60A' : '#26262E'}};" onclick="pickSens('sensitive')">
+        <text class="sp-t">较敏感</text>
+      </div>
+    </div>
+
+    <text class="foot">已开启纯手表本地同步 · 修改即时刷新表盘</text>
+  </stack>
+</template>
+
+<script>
+import storage from '@blueos.storage.storage'
+import event from '@blueos.app.event.eventManager'
+import router from '@blueos.app.appmanager.router'
+import {
+  STRESS_TIERS,
+  defaultState,
+  classifyStressScore,
+  loadWatchState,
+  saveAndBroadcastState,
+} from '../../common/store.js'
+
+function roundRect(ctx, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2))
+  ctx.beginPath()
+  ctx.moveTo(x + rad, y); ctx.lineTo(x + w - rad, y)
+  ctx.arcTo(x + w, y, x + w, y + rad, rad); ctx.lineTo(x + w, y + h - rad)
+  ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad); ctx.lineTo(x + rad, y + h)
+  ctx.arcTo(x, y + h, x, y + h - rad, rad); ctx.lineTo(x, y + rad)
+  ctx.arcTo(x, y, x + rad, y, rad); ctx.closePath()
+}
+
+export default {
+  data() {
+    const st = defaultState()
+    return {
+      st,
+      sensitivity: st.sensitivity,
+    }
+  },
+  onInit() {
+    loadWatchState(storage, (loaded) => {
+      this.st = loaded
+      this.sensitivity = loaded.sensitivity
+      this.drawTrend()
+    })
+  },
+  drawTrend() {
+    try {
+      const el = this.$element('trendCv')
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      if (el.width !== 390) { el.width = 390; el.height = 450 }
+      else ctx.clearRect(0, 0, 390, 450)
+
+      roundRect(ctx, 26, 114, 338, 138, 20)
+      ctx.fillStyle = '#16161D'; ctx.fill()
+
+      const hist = this.st.history || []
+      const n = hist.length
+      const chartL = 46, chartW = 298, baseY = 228, maxH = 88
+      for (let i = 0; i < n; i++) {
+        const v = hist[i]
+        const tid = classifyStressScore(v, this.sensitivity)
+        const col = (STRESS_TIERS[tid] || STRESS_TIERS.normal).accent
+        const bh = Math.max(14, Math.round((v / 99) * maxH))
+        const bx = chartL + i * (chartW / Math.max(1, n - 1)) - 11
+        roundRect(ctx, bx, baseY - bh, 22, bh, 7)
+        ctx.fillStyle = col; ctx.fill()
+        ctx.textAlign = 'center'; ctx.fillStyle = '#D1D5DB'; ctx.font = 'bold 11px sans-serif'
+        ctx.fillText(String(v), bx + 11, baseY - bh - 10)
+      }
+    } catch (e) {}
+  },
+  pickSens(sens) {
+    this.st.sensitivity = sens
+    this.st.configEpoch = Date.now()
+    this.st = saveAndBroadcastState(storage, event, this.st)
+    this.sensitivity = sens
+    this.drawTrend()
+  },
+  onBack() {
+    try { router.back() } catch (e) {}
+  },
+}
+</script>
+
+<style>
+  .wrap { width: 390px; height: 450px; background-color: #09090D; }
+  .full-cv { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+  .back-btn { position: absolute; left: 26px; top: 26px; width: 40px; height: 40px; border-radius: 20px; background-color: #1D1D24; justify-content: center; align-items: center; }
+  .back-t { font-size: 26px; font-weight: bold; color: #FFFFFF; }
+  .title { position: absolute; left: 74px; top: 34px; width: 242px; height: 28px; font-size: 19px; font-weight: bold; color: #FFFFFF; text-align: center; }
+  .sec-h { position: absolute; left: 32px; top: 84px; width: 326px; height: 22px; font-size: 14px; font-weight: bold; color: #98989F; }
+  .sec-s { position: absolute; left: 32px; top: 274px; width: 326px; height: 22px; font-size: 14px; font-weight: bold; color: #98989F; }
+
+  .sens-row { position: absolute; left: 26px; top: 306px; width: 338px; height: 50px; flex-direction: row; justify-content: space-between; }
+  .sp { width: 104px; height: 46px; border-radius: 14px; background-color: #18181F; border-width: 2px; justify-content: center; align-items: center; }
+  .sp-t { font-size: 14px; font-weight: bold; color: #FFFFFF; }
+  .foot { position: absolute; left: 24px; top: 382px; width: 342px; height: 24px; font-size: 12px; color: #6B7280; text-align: center; }
+</style>

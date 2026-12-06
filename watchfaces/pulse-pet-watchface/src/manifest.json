@@ -1,0 +1,111 @@
+{
+  "package": "com.vivo.wf.watch712609201",
+  "name": "PulsePet InWave & Grow",
+  "icon": "/assets/images/preview.png",
+  "versionName": "1.0.0.12",
+  "versionCode": 10012,
+  "appCategory": [
+    "other"
+  ],
+  "config": {
+    "designWidth": 390
+  },
+  "deviceTypeList": [
+    "watch-square"
+  ],
+  "permissions": [
+    {
+      "name": "watch.permission.READ_HEALTH_DATA"
+    }
+  ],
+  "features": [
+    {
+      "name": "system.watchface"
+    },
+    {
+      "name": "system.timer"
+    },
+    {
+      "name": "system.event"
+    },
+    {
+      "name": "system.screen"
+    },
+    {
+      "name": "system.battery"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.sensor"
+    },
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "service.health"
+    }
+  ],
+  "router": {
+    "entry": "watchface",
+    "watchfaces": {
+      "watchface": {
+        "id": 712609201,
+        "name": "PulsePet InWave & Grow",
+        "component": "index",
+        "edit": "edit",
+        "features": [
+          {
+            "name": "system.watchface"
+          },
+          {
+            "name": "system.timer"
+          },
+          {
+            "name": "system.event"
+          },
+          {
+            "name": "system.screen"
+          },
+          {
+            "name": "system.battery"
+          },
+          {
+            "name": "system.storage"
+          },
+          {
+            "name": "system.sensor"
+          },
+          {
+            "name": "system.router"
+          },
+          {
+            "name": "service.health"
+          }
+        ],
+        "params": {
+          "previewImage": [
+            "/assets/images/preview.png"
+          ],
+          "hpw": 0,
+          "powerLevel": "1",
+          "aodHz": 1
+        },
+        "previewImage": [
+          "/assets/images/preview.png"
+        ],
+        "hpw": 0
+      }
+    },
+    "pages": {
+      "watchface": {
+        "component": "index"
+      },
+      "edit": {
+        "component": "index"
+      }
+    }
+  },
+  "minPlatformVersion": 1070
+}

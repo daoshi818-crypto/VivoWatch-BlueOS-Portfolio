@@ -1,0 +1,183 @@
+<template>
+  <stack class="wrap">
+    <canvas id="measCv" class="full-cv"></canvas>
+    <div class="back-btn" onclick="onBack">
+      <text class="back-t">‹</text>
+    </div>
+    <text class="title">{{measuring ? '正在检测实时压力…' : '压力状态测量'}}</text>
+    <image class="sprite" src="{{activeSprite}}"></image>
+    <text class="val">{{stressScore == null ? '暂无样本' : '压力 ' + stressScore}}</text>
+    <text class="sub">{{tierLabel}}</text>
+
+    <div class="meas-btn" style="background-color: {{measuring ? '#2C2C34' : '#30D158'}};" onclick="onStartMeasure">
+      <text class="meas-t" style="color: {{measuring ? '#FFFFFF' : '#050810'}};">{{measuring ? ('检测中 ' + leftSec + 's') : '立即测压力'}}</text>
+    </div>
+
+    <div class="tier-row">
+      <div class="tp" style="background-color: #1A3A28;" onclick="setDemoTier('excellent')"><text class="tp-t" style="color: #30D158;">优秀</text></div>
+      <div class="tp" style="background-color: #162E44;" onclick="setDemoTier('normal')"><text class="tp-t" style="color: #5AC8FA;">正常</text></div>
+      <div class="tp" style="background-color: #3B3012;" onclick="setDemoTier('stress')"><text class="tp-t" style="color: #FFD60A;">注意</text></div>
+      <div class="tp" style="background-color: #3F191E;" onclick="setDemoTier('overload')"><text class="tp-t" style="color: #FF453A;">过载</text></div>
+    </div>
+  </stack>
+</template>
+
+<script>
+import health from '@blueos.health.healthManager'
+import storage from '@blueos.storage.storage'
+import event from '@blueos.app.event.eventManager'
+import router from '@blueos.app.appmanager.router'
+import vibrator from '@blueos.hardware.vibrator'
+import {
+  STRESS_TIERS,
+  defaultState,
+  classifyStressScore,
+  describeStressEmotion,
+  getThemePack,
+  extractHealthSample,
+  healthType,
+  loadWatchState,
+  saveAndBroadcastState,
+} from '../../common/store.js'
+
+export default {
+  data() {
+    const st = defaultState()
+    const pack = getThemePack(st.activeTheme)
+    return {
+      st,
+      stressScore: st.stressScore,
+      tierLabel: '暂无实时压力记录',
+      activeSprite: pack.sprites.normal,
+      measuring: false,
+      leftSec: 8,
+    }
+  },
+  onInit() {
+    this._timer = null
+    this._session = 0
+    this._stressType = null
+    loadWatchState(storage, (loaded) => {
+      this.st = loaded
+      this.syncUi()
+      this.drawRing(1)
+    })
+  },
+  onHide() { this.stopMeasure() },
+  onDestroy() { this.stopMeasure() },
+  syncUi() {
+    const emotion = describeStressEmotion(this.st.stressScore, this.st.sensitivity)
+    const tid = this.st.stressScore != null ? emotion.tierId : classifyStressScore(this.st.stressScore, this.st.sensitivity)
+    const pack = getThemePack(this.st.activeTheme)
+    this.stressScore = this.st.stressScore
+    this.tierLabel = this.st.stressScore == null ? '暂无实时压力记录' : emotion.label + ' · ' + emotion.tip
+    this.activeSprite = pack.sprites[tid] || pack.sprites.normal
+  },
+  drawRing(pct) {
+    try {
+      const el = this.$element('measCv')
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      if (el.width !== 390) { el.width = 390; el.height = 450 }
+      else ctx.clearRect(0, 0, 390, 450)
+      const tid = classifyStressScore(this.stressScore, this.st.sensitivity)
+      const col = (STRESS_TIERS[tid] || STRESS_TIERS.normal).accent
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 8
+      ctx.beginPath(); ctx.arc(195, 166, 78, 0, Math.PI * 2); ctx.stroke()
+      ctx.strokeStyle = col; ctx.lineWidth = 8; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.arc(195, 166, 78, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke()
+    } catch (e) {}
+  },
+  onStartMeasure() {
+    if (this.measuring) { this.stopMeasure(); this.syncUi(); return }
+    const type = healthType(health, 'stress')
+    const session = ++this._session
+    const start = Date.now()
+    const deadline = start + 8000
+    this._stressType = type
+    this._sample = null
+    this.measuring = true
+    this.leftSec = 8
+    this.tierLabel = '等待实时样本'
+    this.drawRing(0)
+    try {
+      health.subscribeSample({ dataType: type, callback: (raw) => {
+        if (!this.measuring || this._session !== session) return
+        const sample = extractHealthSample(raw, 'stress', type)
+        if (!sample || sample.value < 1 || sample.value > 99) return
+        const epoch = sample.ts > 0 && sample.ts < 1e12 ? sample.ts * 1000 : sample.ts
+        if (epoch && (sample.ts < 1e12 ? epoch + 999 : epoch) < start) return
+        this._sample = { value: sample.value, epoch: epoch || Date.now() }
+        this.stressScore = sample.value
+      }, fail: () => {
+        if (this._session === session) this.tierLabel = '无法读取实时压力'
+      } })
+    } catch (e) { this.tierLabel = '无法读取实时压力' }
+    const tick = () => {
+      if (!this.measuring || this._session !== session) return
+      this.leftSec = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+      this.drawRing((8 - this.leftSec) / 8)
+      if (this.leftSec === 0) this.finishMeasure()
+      else this._timer = setTimeout(tick, 1000)
+    }
+    this._timer = setTimeout(tick, 1000)
+  },
+  finishMeasure() {
+    const sample = this._sample
+    this.stopMeasure()
+    if (!sample) { this.syncUi(); this.tierLabel = '本次未收到新压力样本'; return }
+    this.st.stressScore = sample.value
+    this.st.sampleSource = 'sensor'
+    this.st.sampleEpoch = sample.epoch
+    this.st.history = this.st.history.slice(-6).concat([sample.value])
+    this.st = saveAndBroadcastState(storage, event, this.st)
+    this.syncUi()
+    this.drawRing(1)
+    try { vibrator.vibrate({ mode: 'short' }) } catch (e) {}
+  },
+  stopMeasure() {
+    this._session++
+    this.measuring = false
+    if (this._timer != null) clearTimeout(this._timer)
+    this._timer = null
+    const type = this._stressType
+    this._stressType = null
+    if (type != null) {
+      try { health.unsubscribeSample({ dataType: type }) } catch (e) {}
+    }
+  },
+  setDemoTier(tierId) {
+    this.stopMeasure()
+    const tier = STRESS_TIERS[tierId] || STRESS_TIERS.normal
+    const emotion = describeStressEmotion(tier.stressDefault, this.st.sensitivity)
+    const pack = getThemePack(this.st.activeTheme)
+    this.stressScore = tier.stressDefault
+    this.activeSprite = pack.sprites[tierId] || pack.sprites.normal
+    this.tierLabel = '仅预览 · ' + emotion.label
+    this.drawRing(1)
+  },
+  onBack() {
+    this.stopMeasure()
+    try { router.back() } catch (e) {}
+  },
+}
+</script>
+
+<style>
+  .wrap { width: 390px; height: 450px; background-color: #09090D; }
+  .full-cv { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+  .back-btn { position: absolute; left: 26px; top: 26px; width: 40px; height: 40px; border-radius: 20px; background-color: #1D1D24; justify-content: center; align-items: center; }
+  .back-t { font-size: 26px; font-weight: bold; color: #FFFFFF; }
+  .title { position: absolute; left: 74px; top: 34px; width: 242px; height: 28px; font-size: 18px; font-weight: bold; color: #FFFFFF; text-align: center; }
+  .sprite { position: absolute; left: 139px; top: 110px; width: 112px; height: 112px; }
+  .val { position: absolute; left: 40px; top: 254px; width: 310px; height: 40px; font-size: 32px; font-weight: bold; color: #FFFFFF; text-align: center; }
+  .sub { position: absolute; left: 40px; top: 294px; width: 310px; height: 22px; font-size: 14px; color: #98989F; text-align: center; }
+
+  .meas-btn { position: absolute; left: 75px; top: 326px; width: 240px; height: 44px; border-radius: 22px; justify-content: center; align-items: center; }
+  .meas-t { font-size: 16px; font-weight: bold; }
+
+  .tier-row { position: absolute; left: 30px; top: 382px; width: 330px; height: 38px; flex-direction: row; justify-content: space-between; }
+  .tp { width: 76px; height: 34px; border-radius: 12px; justify-content: center; align-items: center; }
+  .tp-t { font-size: 13px; font-weight: bold; }
+</style>

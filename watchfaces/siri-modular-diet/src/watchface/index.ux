@@ -1,0 +1,712 @@
+<template>
+  <stack class="wrap">
+    <stack class="container" show="{{!isAod}}">
+      <image class="bg-img" src="{{bgSrc}}"></image>
+
+      <!-- Live 60-sec highlight ticks over the 120-tick precision base ruler -->
+      <stack class="ticks-layer" if="{{showSecondsTrack}}">
+        <div class="tk" show="{{sec >= 1}}" style="left: 218px; top: 8px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 2}}" style="left: 243px; top: 8px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 3}}" style="left: 267px; top: 8px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 4}}" style="left: 291px; top: 8px; width: 2px; height: 8px; transform: rotate(1deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 5}}" style="left: 313px; top: 12px; width: 3px; height: 12px; transform: rotate(17deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 6}}" style="left: 335px; top: 21px; width: 2px; height: 8px; transform: rotate(32deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 7}}" style="left: 353px; top: 36px; width: 2px; height: 8px; transform: rotate(47deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 8}}" style="left: 367px; top: 55px; width: 2px; height: 8px; transform: rotate(62deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 9}}" style="left: 375px; top: 76px; width: 2px; height: 8px; transform: rotate(77deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 10}}" style="left: 370px; top: 102px; width: 12px; height: 3px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 11}}" style="left: 374px; top: 127px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 12}}" style="left: 374px; top: 151px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 13}}" style="left: 374px; top: 175px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 14}}" style="left: 374px; top: 200px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 15}}" style="left: 370px; top: 223px; width: 12px; height: 3px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 16}}" style="left: 374px; top: 248px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 17}}" style="left: 374px; top: 273px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 18}}" style="left: 374px; top: 297px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 19}}" style="left: 374px; top: 321px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 20}}" style="left: 370px; top: 345px; width: 12px; height: 3px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 21}}" style="left: 375px; top: 366px; width: 2px; height: 8px; transform: rotate(103deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 22}}" style="left: 367px; top: 387px; width: 2px; height: 8px; transform: rotate(118deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 23}}" style="left: 353px; top: 406px; width: 2px; height: 8px; transform: rotate(133deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 24}}" style="left: 335px; top: 421px; width: 2px; height: 8px; transform: rotate(148deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 25}}" style="left: 313px; top: 426px; width: 3px; height: 12px; transform: rotate(163deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 26}}" style="left: 291px; top: 434px; width: 2px; height: 8px; transform: rotate(179deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 27}}" style="left: 267px; top: 434px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 28}}" style="left: 243px; top: 434px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 29}}" style="left: 218px; top: 434px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 30}}" style="left: 194px; top: 430px; width: 3px; height: 12px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 31}}" style="left: 170px; top: 434px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 32}}" style="left: 145px; top: 434px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 33}}" style="left: 121px; top: 434px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 34}}" style="left: 97px; top: 434px; width: 2px; height: 8px; transform: rotate(-179deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 35}}" style="left: 74px; top: 426px; width: 3px; height: 12px; transform: rotate(-163deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 36}}" style="left: 53px; top: 421px; width: 2px; height: 8px; transform: rotate(-148deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 37}}" style="left: 35px; top: 406px; width: 2px; height: 8px; transform: rotate(-133deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 38}}" style="left: 21px; top: 387px; width: 2px; height: 8px; transform: rotate(-118deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 39}}" style="left: 13px; top: 366px; width: 2px; height: 8px; transform: rotate(-103deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 40}}" style="left: 8px; top: 345px; width: 12px; height: 3px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 41}}" style="left: 8px; top: 321px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 42}}" style="left: 8px; top: 297px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 43}}" style="left: 8px; top: 273px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 44}}" style="left: 8px; top: 248px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 45}}" style="left: 8px; top: 224px; width: 12px; height: 3px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 46}}" style="left: 8px; top: 200px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 47}}" style="left: 8px; top: 175px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 48}}" style="left: 8px; top: 151px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 49}}" style="left: 8px; top: 127px; width: 8px; height: 2px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 50}}" style="left: 8px; top: 102px; width: 12px; height: 3px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 51}}" style="left: 13px; top: 76px; width: 2px; height: 8px; transform: rotate(-77deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 52}}" style="left: 21px; top: 55px; width: 2px; height: 8px; transform: rotate(-62deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 53}}" style="left: 35px; top: 36px; width: 2px; height: 8px; transform: rotate(-47deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 54}}" style="left: 53px; top: 21px; width: 2px; height: 8px; transform: rotate(-32deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 55}}" style="left: 74px; top: 12px; width: 3px; height: 12px; transform: rotate(-17deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 56}}" style="left: 97px; top: 8px; width: 2px; height: 8px; transform: rotate(-1deg); background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 57}}" style="left: 121px; top: 8px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 58}}" style="left: 145px; top: 8px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+        <div class="tk" show="{{sec >= 59}}" style="left: 170px; top: 8px; width: 2px; height: 8px; background-color: {{cPri}}"></div>
+      </stack>
+
+      <!-- Date cleanly positioned below top red notification dot -->
+      <text class="date-txt" style="color: {{cSec}}">{{dateText}}</text>
+
+      <!-- Proportionally kerned champagne Barlow 500 digits -->
+      <image class="dig" style="left: {{h1X}}px; width: {{h1W}}px;" src="{{h1Src}}"></image>
+      <image class="dig" style="left: {{h2X}}px; width: {{h2W}}px;" src="{{h2Src}}"></image>
+      <image class="dig" style="left: {{colX}}px; width: 18px;" src="{{colSrc}}"></image>
+      <image class="dig" style="left: {{m1X}}px; width: {{m1W}}px;" src="{{m1Src}}"></image>
+      <image class="dig" style="left: {{m2X}}px; width: {{m2W}}px;" src="{{m2Src}}"></image>
+
+      <!-- Ultra-clean Apple-style Diet Diary Card (x=28..362, y=174..290) -->
+      <text class="diet-empty-title" if="{{!hasDiet}}" style="color: {{cTop}}">今日饮食</text>
+      <text class="diet-empty-sub" if="{{!hasDiet}}" style="color: {{cMuted}}">{{diagMsg || syncLabel}}</text>
+
+      <text class="diet-main" if="{{hasDiet}}" style="color: {{cTop}}">{{dietMainTxt}}</text>
+      <text class="diet-rem" if="{{hasDiet}}" style="color: {{dietOver ? cAlert : cSec}}">{{dietPill}}</text>
+      <div class="cal-track" if="{{hasDiet}}" style="background-color: {{cTrack}}"></div>
+      <div class="cal-fill" if="{{hasDiet}}" show="{{calBarW > 0}}" style="width: {{calBarW}}px; background-color: {{dietOver ? cAlert : cPri}}"></div>
+      <text class="macro-line" if="{{hasDiet}}" style="color: {{cSec}}">{{diagMsg || macroSummary}}</text>
+
+      <!-- Bottom 3 large 94x94 270° open-bottom Apple horseshoe subdials -->
+      <canvas id="arcBat" class="arc-bat"></canvas>
+      <text class="sd-val-bat" style="color: {{cTop}}">{{batText}}</text>
+      <text class="sd-unit-bat" style="color: {{cSec}}">BAT</text>
+
+      <canvas id="arcKcal" class="arc-kcal"></canvas>
+      <text class="sd-val-kcal" style="color: {{cTop}}">{{kcalText}}</text>
+      <text class="sd-unit-kcal" style="color: {{cSec}}">KCAL</text>
+
+      <canvas id="arcHr" class="arc-hr"></canvas>
+      <text class="sd-val-hr" style="color: {{cTop}}">{{hrText}}</text>
+      <text class="sd-unit-hr" style="color: {{cSec}}">BPM</text>
+
+      <!-- Tap hotspots -->
+      <div id="tapDiet" class="tap-diet" onclick="onTapDiet"></div>
+      <div id="tapBat" class="tap-bat" onclick="onTapBattery"></div>
+      <div id="tapKcal" class="tap-kcal" onclick="onTapCalorie"></div>
+      <div id="tapHr" class="tap-hr" onclick="onTapHeart"></div>
+    </stack>
+
+    <stack class="container" show="{{isAod}}">
+      <text class="date-txt" style="color: {{cAodSec}}">{{dateText}}</text>
+      <image class="dig" style="left: {{h1X}}px; width: {{h1W}}px;" src="{{aodH1Src}}"></image>
+      <image class="dig" style="left: {{h2X}}px; width: {{h2W}}px;" src="{{aodH2Src}}"></image>
+      <image class="dig" style="left: {{colX}}px; width: 18px;" src="/assets/t/aod/dc.png"></image>
+      <image class="dig" style="left: {{m1X}}px; width: {{m1W}}px;" src="{{aodM1Src}}"></image>
+      <image class="dig" style="left: {{m2X}}px; width: {{m2W}}px;" src="{{aodM2Src}}"></image>
+    </stack>
+  </stack>
+</template>
+
+<script>
+import battery from '@blueos.hardware.battery'
+import health from '@blueos.health.health'
+import event from '@blueos.app.event.eventManager'
+import storage from '@blueos.storage.storage'
+import router from '@blueos.app.appmanager.router'
+
+import {
+  THEMES,
+  getThemeById,
+  defaultPrefs,
+  loadWatchfacePrefs,
+} from './themes.js'
+import {
+  connectDietLink,
+  requestDietRefresh,
+  disconnectDietLink,
+  isSnapshotToday,
+  formatSyncStatus,
+} from './diet-link.js'
+
+const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const PREFS_EVENT = 'sm.watchface.PREFS_CHANGED'
+
+function pad2(n) { return n < 10 ? '0' + n : '' + n }
+function clamp01(v) { return !v || v < 0 ? 0 : (v > 1 ? 1 : v) }
+function digitWidth(ch) { return ch === '1' ? 40 : 56 }
+
+function extractHrValue(res) {
+  if (!res) return 0
+  if (Array.isArray(res)) {
+    for (let i = 0; i < res.length; i++) {
+      const item = res[i]
+      if (!item) continue
+      const v = item.data && item.data.value != null ? Number(item.data.value) : Number(item.value)
+      if (v >= 30 && v <= 230) return Math.round(v)
+    }
+    return 0
+  }
+  const v = res.data && res.data.value != null ? Number(res.data.value) : Number(res.value)
+  return v >= 30 && v <= 230 ? Math.round(v) : 0
+}
+
+export default {
+  data() {
+    const t = THEMES[0]
+    return {
+      isAod: false,
+      showSecondsTrack: true,
+      sec: 0,
+
+      themeId: t.id,
+      cTop: t.primaryTop,
+      cPri: t.primary,
+      cSec: t.secondary,
+      cMuted: t.muted,
+      cTrack: t.track,
+      cAlert: t.alert,
+      cAodSec: t.aodSecondary,
+
+      bgSrc: '/assets/t/sand/bg.png',
+      h1Src: '/assets/t/sand/d1.png',
+      h2Src: '/assets/t/sand/d0.png',
+      colSrc: '/assets/t/sand/dc.png',
+      m1Src: '/assets/t/sand/d0.png',
+      m2Src: '/assets/t/sand/d9.png',
+      aodH1Src: '/assets/t/aod/d1.png',
+      aodH2Src: '/assets/t/aod/d0.png',
+      aodM1Src: '/assets/t/aod/d0.png',
+      aodM2Src: '/assets/t/aod/d9.png',
+
+      h1X: 87, h1W: 40,
+      h2X: 124, h2W: 56,
+      colX: 179,
+      m1X: 196, m1W: 56,
+      m2X: 249, m2W: 56,
+
+      dateText: 'FRI DEC 4',
+
+      hasDiet: false,
+      dietMainTxt: '',
+      dietPill: '',
+      dietOver: false,
+      calBarW: 0,
+      macroSummary: '',
+      syncLabel: '轻点同步饮食日记',
+      diagMsg: '',
+
+      batText: '85',
+      kcalText: '0',
+      hrText: '--',
+    }
+  },
+
+  onInit() {
+    this._subs = []
+    this._hidden = false
+    this._ready = false
+    this._batPct = 85
+    this._kcal = 0
+    this._hr = 0
+    this._diet = null
+    this._arcCache = {}
+    this._lastHrFetch = 0
+    this._hrSubActive = false
+    this._hrSubTimer = null
+    this._hrBootTimer = null
+    this._diagTimer = null
+    this._linkTimer = null
+    this._secTimer = null
+    this._linked = false
+    this._lastMinKey = ''
+
+    this.refreshTime(true)
+    this.loadPrefs()
+    this.refreshBattery()
+    this.initTodayActivity()
+    this.refreshHeartRate(true)
+
+    this.sub('usual.event.TIME_TICK', () => { this.refreshTime(false) })
+    this.sub('usual.event.DATE_CHANGED', () => { this.refreshTime(true); this.applyDietView() })
+    this.sub('usual.event.BATTERY_CHANGED', () => { this.refreshBattery() })
+    this.sub('usual.event.SCREEN_AOD', () => { this.enterAod() })
+    this.sub('usual.event.SCREEN_ON', () => { this.exitAod() })
+    this.sub('usual.event.SCREEN_OFF', () => { this.onScreenOff() })
+    this.sub(PREFS_EVENT, (e) => {
+      const p = e && e.params
+      if (p && p.themeId) {
+        this.showSecondsTrack = p.showSecondsTrack !== false
+        this.applyTheme(p.themeId)
+        this.syncSecTimer()
+      } else {
+        this.loadPrefs()
+      }
+    })
+  },
+
+  onReady() {
+    this._ready = true
+    this.redrawSubdials(true)
+    this.syncSecTimer()
+    this.scheduleDietLink()
+    this._hrBootTimer = setTimeout(() => {
+      this._hrBootTimer = null
+      if (!this._hr) this.refreshHeartRate(true)
+    }, 400)
+  },
+
+  onShow() {
+    this._hidden = false
+    this.isAod = false
+    this.loadPrefs()
+    this.refreshTime(false)
+    this.refreshBattery()
+    this.refreshHeartRate(false)
+    this.applyDietView()
+    this.redrawSubdials(false)
+    this.syncSecTimer()
+    this.scheduleDietLink()
+  },
+
+  onHide() { this._hidden = true; this.stopSecTimer(); this.stopOneShotHr() },
+  onScreenAod() { this.enterAod() },
+  onScreenOn() { this.exitAod() },
+  onScreenOff() { this._hidden = true; this.stopSecTimer(); this.stopOneShotHr() },
+
+  enterAod() {
+    this.isAod = true
+    this.stopSecTimer()
+    this.stopOneShotHr()
+    this.refreshTime(false)
+  },
+
+  exitAod() {
+    this.isAod = false
+    this._hidden = false
+    this.refreshTime(false)
+    this.refreshBattery()
+    this.refreshHeartRate(false)
+    this.applyDietView()
+    this.redrawSubdials(true)
+    this.syncSecTimer()
+  },
+
+  onDestroy() {
+    this.stopSecTimer()
+    this.stopOneShotHr()
+    if (this._diagTimer) { clearTimeout(this._diagTimer); this._diagTimer = null }
+    if (this._hrBootTimer) { clearTimeout(this._hrBootTimer); this._hrBootTimer = null }
+    if (this._linkTimer) { clearTimeout(this._linkTimer); this._linkTimer = null }
+    disconnectDietLink()
+    this._linked = false
+    try {
+      for (let i = 0; i < this._subs.length; i++) event.unsubscribe({ id: this._subs[i] })
+    } catch (e) {}
+    this._subs = []
+  },
+
+  sub(name, cb) {
+    try {
+      const id = event.subscribe({ eventName: name, callback: cb })
+      if (typeof id === 'number') this._subs.push(id)
+    } catch (e) {}
+  },
+
+  flashDiag(msg) {
+    this.diagMsg = msg
+    if (this._diagTimer) clearTimeout(this._diagTimer)
+    this._diagTimer = setTimeout(() => { this._diagTimer = null; this.diagMsg = '' }, 2500)
+  },
+
+  syncSecTimer() {
+    this.stopSecTimer()
+    if (!this._ready || this.isAod || this._hidden || !this.showSecondsTrack) return
+    const tick = () => {
+      if (this.isAod || this._hidden || !this.showSecondsTrack) { this.stopSecTimer(); return }
+      const now = new Date()
+      const s = now.getSeconds()
+      if (this.sec !== s) this.sec = s
+      if (s === 0) this.refreshTime(false)
+      const delay = 1010 - now.getMilliseconds()
+      this._secTimer = setTimeout(tick, delay > 50 ? delay : 1000)
+    }
+    const now = new Date()
+    this.sec = now.getSeconds()
+    const delay = 1010 - now.getMilliseconds()
+    this._secTimer = setTimeout(tick, delay > 50 ? delay : 1000)
+  },
+
+  stopSecTimer() {
+    if (this._secTimer) { clearTimeout(this._secTimer); this._secTimer = null }
+  },
+
+  applyTheme(id) {
+    const t = getThemeById(id)
+    this.themeId = t.id
+    this.cTop = t.primaryTop
+    this.cPri = t.primary
+    this.cSec = t.secondary
+    this.cMuted = t.muted
+    this.cTrack = t.track
+    this.cAlert = t.alert
+    this.cAodSec = t.aodSecondary
+    this.bgSrc = '/assets/t/' + t.id + '/bg.png'
+    this.colSrc = '/assets/t/' + t.id + '/dc.png'
+    this.refreshTime(true)
+    this.redrawSubdials(true)
+  },
+
+  loadPrefs() {
+    loadWatchfacePrefs(storage, (loaded) => {
+      const p = loaded || defaultPrefs()
+      this.showSecondsTrack = p.showSecondsTrack !== false
+      this.applyTheme(p.themeId)
+      this.syncSecTimer()
+    })
+  },
+
+  refreshTime(forceDigits) {
+    const now = new Date()
+    const dStr = WEEKDAYS[now.getDay()] + ' ' + MONTHS[now.getMonth()] + ' ' + now.getDate()
+    if (this.dateText !== dStr) this.dateText = dStr
+    const hh = pad2(now.getHours())
+    const mm = pad2(now.getMinutes())
+    const minKey = this.themeId + '|' + hh + mm
+    if (!forceDigits && this._lastMinKey === minKey) return
+    this._lastMinKey = minKey
+
+    const w1 = digitWidth(hh[0]), w2 = digitWidth(hh[1]), wc = 18
+    const w3 = digitWidth(mm[0]), w4 = digitWidth(mm[1])
+    const pairGap = -3, colGap = -1
+    const totalW = w1 + pairGap + w2 + colGap + wc + colGap + w3 + pairGap + w4
+    let cur = Math.round((390 - totalW) / 2)
+
+    this.h1X = cur; this.h1W = w1; cur += w1 + pairGap
+    this.h2X = cur; this.h2W = w2; cur += w2 + colGap
+    this.colX = cur; cur += wc + colGap
+    this.m1X = cur; this.m1W = w3; cur += w3 + pairGap
+    this.m2X = cur; this.m2W = w4
+
+    const base = '/assets/t/' + this.themeId + '/d'
+    this.h1Src = base + hh[0] + '.png'
+    this.h2Src = base + hh[1] + '.png'
+    this.m1Src = base + mm[0] + '.png'
+    this.m2Src = base + mm[1] + '.png'
+    this.aodH1Src = '/assets/t/aod/d' + hh[0] + '.png'
+    this.aodH2Src = '/assets/t/aod/d' + hh[1] + '.png'
+    this.aodM1Src = '/assets/t/aod/d' + mm[0] + '.png'
+    this.aodM2Src = '/assets/t/aod/d' + mm[1] + '.png'
+  },
+
+  refreshBattery() {
+    try {
+      if (typeof battery.getStatusSync === 'function') {
+        const bs = battery.getStatusSync()
+        if (bs && typeof bs.level === 'number') {
+          this._batPct = Math.max(0, Math.min(100, Math.round(bs.level * 100)))
+          this.batText = String(this._batPct)
+          this.redrawSubdials(false)
+          return
+        }
+      }
+    } catch (e) {}
+    try {
+      battery.getStatus({
+        success: (data) => {
+          if (data && typeof data.level === 'number') {
+            this._batPct = Math.max(0, Math.min(100, Math.round(data.level * 100)))
+            this.batText = String(this._batPct)
+            this.redrawSubdials(false)
+          }
+        },
+        fail: () => {},
+      })
+    } catch (e) {}
+  },
+
+  initTodayActivity() {
+    try {
+      if (typeof storage.getSync === 'function') {
+        this.readTodayActivity(storage.getSync({ key: 'todayActivity.CURRENT_DATA', global: true }))
+      }
+    } catch (e) {}
+    this.sub('usual.event.TODAY_DATA_CHANGE', (e) => {
+      this.readTodayActivity(e && e.params)
+    })
+  },
+
+  readTodayActivity(raw) {
+    if (!raw) return
+    let obj = raw
+    if (typeof obj === 'string') {
+      try { obj = JSON.parse(obj) } catch (e) { return }
+    }
+    if (!obj) return
+    if (obj.calorie_value != null) {
+      const kcal = Math.min(9999, Math.max(0, Math.round((parseInt(obj.calorie_value, 10) || 0) / 1000)))
+      this._kcal = kcal
+      this.kcalText = String(kcal)
+      this.redrawSubdials(false)
+    }
+  },
+
+  setHeartRate(bpm) {
+    if (!bpm || bpm < 30 || bpm > 230) return
+    if (this._hr !== bpm) {
+      this._hr = bpm
+      this.hrText = String(bpm)
+      this.redrawSubdials(false)
+    }
+  },
+
+  refreshHeartRate(force) {
+    const nowMs = Date.now()
+    if (!force && nowMs - this._lastHrFetch < 60000) return
+    this._lastHrFetch = nowMs
+    try {
+      health.getRecentSamples({
+        dataTypes: [health.DATA_TYPES.HEART_RATE],
+        success: (res) => {
+          const bpm = extractHrValue(res)
+          if (bpm > 0) this.setHeartRate(bpm)
+          else this.startOneShotHr()
+        },
+        fail: () => { this.startOneShotHr() },
+      })
+    } catch (e) { this.startOneShotHr() }
+  },
+
+  startOneShotHr() {
+    if (this._hrSubActive || this.isAod || this._hidden) return
+    this._hrSubActive = true
+    try {
+      health.subscribeSample({
+        dataType: health.DATA_TYPES.HEART_RATE,
+        callback: (sample) => {
+          const bpm = extractHrValue(sample)
+          if (bpm > 0) { this.setHeartRate(bpm); this.stopOneShotHr() }
+        },
+        fail: () => { this.stopOneShotHr() },
+      })
+      this._hrSubTimer = setTimeout(() => { this.stopOneShotHr() }, 8000)
+    } catch (e) { this._hrSubActive = false }
+  },
+
+  stopOneShotHr() {
+    if (this._hrSubTimer) { clearTimeout(this._hrSubTimer); this._hrSubTimer = null }
+    if (!this._hrSubActive) return
+    this._hrSubActive = false
+    try { health.unsubscribeSample({ dataType: health.DATA_TYPES.HEART_RATE }) } catch (e) {}
+  },
+
+  scheduleDietLink() {
+    if (this._linked || this._linkTimer) return
+    this._linkTimer = setTimeout(() => {
+      this._linkTimer = null
+      if (this._linked) return
+      this._linked = true
+      connectDietLink(
+        (snap) => {
+          this._diet = snap
+          if (snap && snap.updatedAt) {
+            const t = new Date(snap.updatedAt)
+            this.syncLabel = '同步 ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes())
+          } else {
+            this.syncLabel = '轻点同步饮食日记'
+          }
+          this.applyDietView()
+        },
+        (status) => {
+          if (status === 'synced') {
+            this.diagMsg = ''
+            return
+          }
+          this.syncLabel = formatSyncStatus(status)
+          if (this.hasDiet) {
+            this.flashDiag(this.syncLabel)
+          }
+        }
+      )
+    }, 1500)
+  },
+
+  applyDietView() {
+    const raw = this._diet
+    let d = null
+    if (raw) {
+      if (isSnapshotToday(raw, new Date())) d = raw
+      else if (raw.hasData && raw.goal > 0) {
+        d = {
+          hasData: true, consumed: 0, goal: raw.goal,
+          macros: raw.macros ? {
+            carbs: { g: 0, goalG: raw.macros.carbs.goalG },
+            protein: { g: 0, goalG: raw.macros.protein.goalG },
+            fat: { g: 0, goalG: raw.macros.fat.goalG },
+          } : null,
+        }
+      }
+    }
+    const hasGoal = Boolean(d && d.hasData && d.goal > 0)
+    this.hasDiet = hasGoal
+    if (!hasGoal) {
+      this.dietMainTxt = ''
+      this.dietPill = ''
+      this.dietOver = false
+      this.calBarW = 0
+      this.macroSummary = ''
+      return
+    }
+    const consumed = d.consumed, goal = d.goal, diff = goal - consumed, isOver = diff < 0
+    this.dietMainTxt = consumed + ' / ' + goal + ' kcal'
+    this.dietOver = isOver
+    this.dietPill = (isOver ? '超 ' : '剩 ') + Math.abs(diff)
+    const ratio = clamp01(consumed / goal)
+    this.calBarW = ratio > 0 ? Math.max(6, Math.round(294 * ratio)) : 0
+    const m = d.macros
+    if (m) {
+      this.macroSummary = '碳 ' + m.carbs.g + 'g  ·  蛋 ' + m.protein.g + 'g  ·  脂 ' + m.fat.g + 'g'
+    } else {
+      this.macroSummary = this.syncLabel
+    }
+  },
+
+  redrawSubdials(force) {
+    if (!this._ready || this.isAod || this._hidden) return
+    this._drawHorseshoe('arcBat', this._batPct, force)
+    this._drawHorseshoe('arcKcal', Math.min(100, Math.round((this._kcal / 500) * 100)), force)
+    this._drawHorseshoe('arcHr', this._hr > 0 ? Math.min(100, Math.round((this._hr / 160) * 100)) : 0, force)
+  },
+
+  // Apple Watch 270° open-bottom horseshoe gauge (135° -> 405°, leaving clean 90° opening at bottom for label)
+  _drawHorseshoe(id, percent, force) {
+    const pct = Math.max(0, Math.min(100, Math.round(percent || 0)))
+    const cacheKey = pct + '|' + this.cPri + '|' + this.cTrack
+    if (!force && this._arcCache[id] === cacheKey) return
+    try {
+      const el = this.$element(id)
+      if (!el || typeof el.getContext !== 'function') return
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      const size = 94
+      const r = 41
+      if (el.width !== size) { el.width = size; el.height = size }
+      else { ctx.clearRect(0, 0, size, size) }
+      const startA = (135 * Math.PI) / 180
+      const spanA = (270 * Math.PI) / 180
+      ctx.lineWidth = 5.4
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.strokeStyle = this.cTrack
+      ctx.arc(size / 2, size / 2, r, startA, startA + spanA, false)
+      ctx.stroke()
+      if (pct > 0) {
+        ctx.beginPath()
+        ctx.strokeStyle = this.cPri
+        ctx.arc(size / 2, size / 2, r, startA, startA + (spanA * pct) / 100, false)
+        ctx.stroke()
+      }
+      this._arcCache[id] = cacheKey
+    } catch (e) {}
+  },
+
+  onTapDiet() {
+    if (this.isAod) return
+    if (this._linked) requestDietRefresh()
+    else this.scheduleDietLink()
+  },
+
+  onTapBattery() {
+    if (this.isAod) return
+    this.refreshBattery()
+  },
+
+  onTapCalorie() {
+    if (this.isAod) return
+    try {
+      if (typeof storage.getSync === 'function') {
+        this.readTodayActivity(storage.getSync({ key: 'todayActivity.CURRENT_DATA', global: true }))
+      }
+    } catch (e) {}
+    // Official BlueOS router.push bare root URI test for Today Activity on product=5
+    try {
+      router.push({
+        uri: 'hap://app/com.vivo.todayactivity',
+        fail: (msg, code) => {
+          this.flashDiag('ta:' + code)
+        },
+      })
+    } catch (e) {}
+  },
+
+  onTapHeart() {
+    if (this.isAod) return
+    this.refreshHeartRate(true)
+  },
+}
+</script>
+
+<style>
+.wrap { width: 390px; height: 450px; background-color: #000000; }
+.container { width: 390px; height: 450px; background-color: #000000; }
+.bg-img { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+.ticks-layer { position: absolute; left: 0px; top: 0px; width: 390px; height: 450px; }
+.tk { position: absolute; border-radius: 2px; }
+
+.date-txt {
+  position: absolute;
+  left: 45px;
+  top: 38px;
+  width: 300px;
+  height: 26px;
+  line-height: 26px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.dig {
+  position: absolute;
+  top: 68px;
+  height: 88px;
+}
+
+/* Ultra-clean minimalist Apple-style Diet Card (x=28..362, y=174..290) */
+.diet-empty-title { position: absolute; left: 50px; top: 202px; width: 290px; height: 28px; line-height: 28px; font-size: 20px; font-weight: 600; }
+.diet-empty-sub   { position: absolute; left: 50px; top: 236px; width: 290px; height: 22px; line-height: 22px; font-size: 14px; font-weight: 400; }
+
+.diet-main  { position: absolute; left: 48px;  top: 192px; width: 212px; height: 28px; line-height: 28px; font-size: 20px; font-weight: 700; }
+.diet-rem   { position: absolute; left: 258px; top: 196px; width: 84px;  height: 22px; line-height: 22px; text-align: right; font-size: 13px; font-weight: 600; }
+.cal-track  { position: absolute; left: 48px;  top: 230px; width: 294px; height: 5px;  border-radius: 3px; }
+.cal-fill   { position: absolute; left: 48px;  top: 230px; height: 5px;  border-radius: 3px; }
+.macro-line { position: absolute; left: 48px;  top: 249px; width: 294px; height: 20px; line-height: 20px; font-size: 13px; font-weight: 500; }
+
+/* Larger 94x94 270° horseshoe subdials (cx=76, 195, 314; cy=356) */
+.arc-bat  { position: absolute; left: 29px;  top: 309px; width: 94px; height: 94px; }
+.arc-kcal { position: absolute; left: 148px; top: 309px; width: 94px; height: 94px; }
+.arc-hr   { position: absolute; left: 267px; top: 309px; width: 94px; height: 94px; }
+
+.sd-val-bat  { position: absolute; left: 37px;  top: 344px; width: 78px; height: 28px; line-height: 28px; text-align: center; font-size: 24px; font-weight: 700; }
+.sd-val-kcal { position: absolute; left: 156px; top: 344px; width: 78px; height: 28px; line-height: 28px; text-align: center; font-size: 24px; font-weight: 700; }
+.sd-val-hr   { position: absolute; left: 275px; top: 344px; width: 78px; height: 28px; line-height: 28px; text-align: center; font-size: 24px; font-weight: 700; }
+
+/* Labels nestled neatly into the 90° bottom opening of the 270° horseshoe ring */
+.sd-unit-bat  { position: absolute; left: 37px;  top: 382px; width: 78px; height: 15px; line-height: 15px; text-align: center; font-size: 11px; font-weight: 700; }
+.sd-unit-kcal { position: absolute; left: 156px; top: 382px; width: 78px; height: 15px; line-height: 15px; text-align: center; font-size: 11px; font-weight: 700; }
+.sd-unit-hr   { position: absolute; left: 275px; top: 382px; width: 78px; height: 15px; line-height: 15px; text-align: center; font-size: 11px; font-weight: 700; }
+
+.tap-diet  { position: absolute; left: 28px;  top: 174px; width: 334px; height: 116px; }
+.tap-bat   { position: absolute; left: 29px;  top: 309px; width: 94px;  height: 94px; }
+.tap-kcal  { position: absolute; left: 148px; top: 309px; width: 94px;  height: 94px; }
+.tap-hr    { position: absolute; left: 267px; top: 309px; width: 94px;  height: 94px; }
+</style>

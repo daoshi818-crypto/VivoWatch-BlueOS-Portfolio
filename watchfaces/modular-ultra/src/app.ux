@@ -1,0 +1,3 @@
+<script>
+  // 仅保留 app.ux 文件，表盘模式下不会加载 app.ux
+</script>

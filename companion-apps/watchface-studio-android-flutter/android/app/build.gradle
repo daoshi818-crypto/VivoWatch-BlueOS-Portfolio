@@ -1,0 +1,65 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    namespace = "com.daoshi.watchfacestudio"
+    compileSdk = 36
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    defaultConfig {
+        applicationId = "com.daoshi.watchfacestudio"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 9
+        versionName = "1.0.8"
+
+        // vivo 开放平台申请的 APP-ID 与 RPC SDK 密钥（仅供 Codex 后端 WatchRpcManager 注入）
+        buildConfigField "String", "VIVO_APP_ID", "\"106187436\""
+        buildConfigField "String", "VIVO_RPC_ENCRY_STR", groovy.json.JsonOutput.toJson(providers.gradleProperty("VIVO_RPC_ENCRY_STR").orElse("").get())
+        buildConfigField "String", "WATCHFACE_PACKAGE", "\"com.vivo.wf.watch712609200\""
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    signingConfigs {
+        studio {
+            if (System.getenv("STUDIO_KEYSTORE")) {
+                storeFile file(System.getenv("STUDIO_KEYSTORE"))
+                storePassword System.getenv("STUDIO_STORE_PASSWORD")
+                keyAlias "studio"
+                keyPassword System.getenv("STUDIO_STORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.studio
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    implementation files("libs/device-rpc.aar")
+    implementation "androidx.core:core-ktx:1.13.1"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
+}
